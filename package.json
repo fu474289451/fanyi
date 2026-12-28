@@ -1,0 +1,28 @@
+{
+  "name": "qingyi-translator",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "轻译 QingYi — 精简双语网页阅读与 YouTube 双语字幕翻译扩展，支持 Google 网盘配置同步",
+  "scripts": {
+    "dev": "node scripts/build.mjs --watch",
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "icons": "python3 scripts/generate-icons.py"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.0.300",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "jsdom": "^26.0.0",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.7",
+    "vitest": "^3.0.4"
+  }
+}
