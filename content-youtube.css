@@ -1,0 +1,104 @@
+/* 轻译 QingYi — YouTube Bilingual Subtitle Overlay Styles */
+
+.html5-video-player.qingyi-yt-hide-native .ytp-caption-window-container {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+.qingyi-yt-overlay {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 11%;
+  z-index: 62;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  padding: 0 5%;
+  pointer-events: none;
+  box-sizing: border-box;
+  transition: bottom 0.18s ease;
+}
+
+.html5-video-player:not(.ytp-autohide) .qingyi-yt-overlay {
+  bottom: 68px;
+}
+
+.html5-video-player.ytp-fullscreen .qingyi-yt-overlay {
+  bottom: 9%;
+}
+
+.html5-video-player.ytp-fullscreen:not(.ytp-autohide) .qingyi-yt-overlay {
+  bottom: 84px;
+}
+
+.qingyi-yt-box {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  max-width: 86%;
+  padding: 7px 14px 8px;
+  border-radius: 8px;
+  background-color: rgba(10, 14, 22, 0.65);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.25);
+  pointer-events: auto;
+  text-align: center;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  line-height: 1.38;
+  user-select: text;
+}
+
+.qingyi-yt-line {
+  width: 100%;
+  word-break: break-word;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.72);
+}
+
+.qingyi-yt-trans {
+  color: #fffdf5;
+  font-weight: 600;
+  font-size: 1em;
+}
+
+.qingyi-yt-orig {
+  color: rgba(235, 240, 248, 0.88);
+  font-weight: 400;
+  font-size: 0.76em;
+}
+
+.qingyi-yt-orig-primary {
+  color: #ffffff;
+  font-weight: 500;
+  font-size: 0.94em;
+}
+
+/* Player Toolbar Button */
+.qingyi-yt-ctrl-btn {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  vertical-align: top;
+}
+
+.qingyi-yt-ctrl-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 18px;
+  border-radius: 4px;
+  border: 1.5px solid rgba(255, 255, 255, 0.78);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  transition: all 0.16s ease;
+}
+
+.qingyi-yt-ctrl-active .qingyi-yt-ctrl-badge {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #111111;
+}

@@ -1,0 +1,225 @@
+/* 轻译 QingYi — Web Article Bilingual Styles */
+
+.qingyi-orig-hidden {
+  display: none !important;
+}
+
+.qingyi-block {
+  display: block;
+  margin-top: 0.42em;
+  margin-bottom: 0.18em;
+  font-size: 0.96em;
+  line-height: 1.72;
+  letter-spacing: 0.01em;
+  font-weight: 400;
+  font-style: normal;
+  text-align: start;
+  word-break: break-word;
+  transition: opacity 0.18s ease, background-color 0.18s ease;
+}
+
+.qingyi-block.qingyi-solo {
+  margin-top: 0;
+  margin-bottom: 0;
+  font-size: inherit;
+}
+
+.qingyi-block.qingyi-indent:not(.qingyi-loading):not(.qingyi-error) {
+  text-indent: 2em;
+}
+
+/* Themes (Light Mode Defaults) */
+.qingyi-block.qingyi-theme-highlight-card {
+  padding: 0.48em 0.78em;
+  border-radius: 8px;
+  background-color: rgba(245, 247, 250, 0.92);
+  border-left: 3px solid #3b6fd4;
+  color: #1f2937;
+}
+
+.qingyi-block.qingyi-theme-left-border {
+  padding: 0.12em 0 0.12em 0.78em;
+  border-left: 3px solid #4a78d0;
+  background: transparent;
+  color: inherit;
+  opacity: 0.92;
+}
+
+.qingyi-block.qingyi-theme-clean {
+  padding: 0.08em 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  opacity: 0.9;
+}
+
+/* Highlight Accent Variants (Light) */
+.qingyi-block.qingyi-hl-amber.qingyi-theme-highlight-card {
+  background-color: rgba(254, 249, 235, 0.9);
+  border-left-color: #d99416;
+}
+.qingyi-block.qingyi-hl-teal.qingyi-theme-highlight-card {
+  background-color: rgba(236, 250, 248, 0.9);
+  border-left-color: #0f9488;
+}
+.qingyi-block.qingyi-hl-lavender.qingyi-theme-highlight-card {
+  background-color: rgba(243, 241, 255, 0.92);
+  border-left-color: #6d5ce0;
+}
+
+.qingyi-block.qingyi-hl-amber.qingyi-theme-left-border {
+  border-left-color: #d99416;
+}
+.qingyi-block.qingyi-hl-teal.qingyi-theme-left-border {
+  border-left-color: #0f9488;
+}
+.qingyi-block.qingyi-hl-lavender.qingyi-theme-left-border {
+  border-left-color: #6d5ce0;
+}
+
+/* Key-Point Background Tint (<mark>) & Bold (<strong>) */
+.qingyi-block .qingyi-mark {
+  background: #fdeaa8;
+  color: #1c1917;
+  padding: 0.06em 0.24em;
+  border-radius: 4px;
+  font-weight: 500;
+}
+
+.qingyi-block.qingyi-hl-teal .qingyi-mark {
+  background: #b8efe7;
+  color: #0f2926;
+}
+
+.qingyi-block.qingyi-hl-lavender .qingyi-mark {
+  background: #dfd8ff;
+  color: #1e1842;
+}
+
+.qingyi-block .qingyi-bold {
+  font-weight: 700;
+  color: #0f172a;
+}
+
+/* Dark Page Adaptation */
+.qingyi-block[data-qingyi-dark="true"].qingyi-theme-highlight-card {
+  background-color: rgba(255, 255, 255, 0.075);
+  color: #e5e7eb;
+}
+.qingyi-block[data-qingyi-dark="true"].qingyi-hl-amber.qingyi-theme-highlight-card {
+  background-color: rgba(234, 179, 8, 0.11);
+  border-left-color: #f5b942;
+}
+.qingyi-block[data-qingyi-dark="true"].qingyi-hl-teal.qingyi-theme-highlight-card {
+  background-color: rgba(20, 184, 166, 0.12);
+  border-left-color: #2dd4bf;
+}
+.qingyi-block[data-qingyi-dark="true"].qingyi-hl-lavender.qingyi-theme-highlight-card {
+  background-color: rgba(139, 92, 246, 0.13);
+  border-left-color: #a78bfa;
+}
+
+.qingyi-block[data-qingyi-dark="true"] .qingyi-mark {
+  background: rgba(250, 204, 21, 0.28);
+  color: #fef3c7;
+}
+.qingyi-block[data-qingyi-dark="true"].qingyi-hl-teal .qingyi-mark {
+  background: rgba(45, 212, 191, 0.25);
+  color: #ccfbf1;
+}
+.qingyi-block[data-qingyi-dark="true"].qingyi-hl-lavender .qingyi-mark {
+  background: rgba(167, 139, 250, 0.28);
+  color: #ede9fe;
+}
+
+.qingyi-block[data-qingyi-dark="true"] .qingyi-bold {
+  color: #f9fafb;
+}
+
+/* Loading & Error States */
+.qingyi-block.qingyi-loading {
+  opacity: 0.65;
+  font-size: 0.88em;
+  animation: qingyi-pulse 1.3s ease-in-out infinite;
+}
+
+.qingyi-block.qingyi-error {
+  font-size: 0.85em;
+  color: #b91c1c;
+  border-left-color: #dc2626 !important;
+  background-color: rgba(254, 242, 242, 0.92) !important;
+}
+
+.qingyi-retry-btn {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 8px;
+  border: 1px solid #dc2626;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #b91c1c;
+  font-size: 0.92em;
+  cursor: pointer;
+}
+.qingyi-retry-btn:hover {
+  background: #fee2e2;
+}
+
+@keyframes qingyi-pulse {
+  0%, 100% { opacity: 0.48; }
+  50% { opacity: 0.88; }
+}
+
+/* Minimal System-Theme Floating Trigger Pill */
+.qingyi-fab {
+  position: fixed;
+  right: 0;
+  bottom: 24vh;
+  z-index: 2147483640;
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 10px;
+  border: 1px solid #d4d4d4;
+  border-right: none;
+  border-radius: 6px 0 0 6px;
+  background: #ffffff;
+  color: #111111;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+}
+
+.qingyi-fab:hover {
+  background: #f5f5f5;
+}
+
+.qingyi-fab.qingyi-fab-active {
+  background: #111111;
+  border-color: #111111;
+  color: #ffffff;
+}
+
+.qingyi-fab-dot {
+  display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  .qingyi-fab {
+    background: #141414;
+    border-color: #333333;
+    color: #f5f5f5;
+  }
+
+  .qingyi-fab:hover {
+    background: #222222;
+  }
+
+  .qingyi-fab.qingyi-fab-active {
+    background: #f5f5f5;
+    border-color: #f5f5f5;
+    color: #111111;
+  }
+}

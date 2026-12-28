@@ -1,0 +1,86 @@
+{
+  "manifest_version": 3,
+  "name": "轻译 QingYi",
+  "version": "1.0.0",
+  "description": "精简双语网页阅读与 YouTube 双语字幕翻译，支持重点高亮与 Google 网盘配置同步",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA8ESGjuGCo1bIo7W4zqSq7txR1VzUOW7oH4lFL5iPeqJ/yRmW4oUngAtnpKpywemXj8qf1bAGg1pzhwf1fi8amNxaYaHz5BQjcQjypwfIsYm09lR6k9JvdzsjvKcqxWIvXBCQpnmP8WNCnYuhKWFxMWRGMgScES1XWh7CHK8piZI8ife2WQf+rwROQWlRGVGLmCwo/lMDdF0IpfVun5yIVAfFTm01oLWPCaX/iquawbYI9S5XWyQlG2zRNuwMODpWKy6uP1fEGHzYqxJ6djkXFxpnIxZIp6xN4UXOiwDrFOtxaorTMgGmG5X7DNeeR98/qBsnAq1sevHnmpjtUEtMBwIDAQAB",
+  "permissions": [
+    "storage",
+    "identity",
+    "alarms",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "https://translate.googleapis.com/*",
+    "https://www.googleapis.com/*",
+    "https://api.deepseek.com/*",
+    "https://*/*",
+    "http://localhost/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "轻译 QingYi",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "options_page": "options.html",
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.youtube.com/*"
+      ],
+      "js": [
+        "youtube-interceptor.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://www.youtube.com/*"
+      ],
+      "js": [
+        "content-youtube.js"
+      ],
+      "css": [
+        "content-youtube.css"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "content-web.js"
+      ],
+      "css": [
+        "content-web.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "commands": {
+    "toggle-page-translate": {
+      "suggested_key": {
+        "default": "Alt+T"
+      },
+      "description": "开关当前网页翻译"
+    }
+  }
+}
