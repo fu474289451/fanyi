@@ -376,7 +376,7 @@ export default function App() {
                 type="url"
                 className="mono"
                 value={config.ai.baseUrl}
-                placeholder="https://api.deepseek.com/v1"
+                placeholder="https://api.deepseek.com"
                 onChange={(e) => void updateConfig({ ai: { baseUrl: e.target.value } })}
               />
             </div>

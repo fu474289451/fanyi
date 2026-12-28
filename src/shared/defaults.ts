@@ -16,7 +16,7 @@ export const AI_PRESETS: Record<
 > = {
   deepseek: {
     label: 'DeepSeek',
-    baseUrl: 'https://api.deepseek.com/v1',
+    baseUrl: 'https://api.deepseek.com',
     defaultModel: 'deepseek-flash',
     quickModels: ['deepseek-flash', 'deepseek-v4-pro'],
   },
@@ -42,7 +42,7 @@ export const DEFAULT_CONFIG: SyncableConfig = {
   youtubeProvider: 'google-free',
   ai: {
     preset: 'deepseek',
-    baseUrl: 'https://api.deepseek.com/v1',
+    baseUrl: 'https://api.deepseek.com',
     apiKey: '',
     model: 'deepseek-flash',
     customPromptNote: '',

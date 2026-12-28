@@ -55,8 +55,8 @@ pnpm run build
 1. 点击浏览器工具栏的「轻译」图标 → 右上角「设置」。
 2. 在「翻译引擎与译文质量」中将网页阅读或 YouTube 字幕引擎切换为 **DeepSeek / AI 接口**。
 3. 预设默认已填好：
-   - Base URL：`https://api.deepseek.com/v1`
-   - 模型：`deepseek-flash`（也支持快捷切换 `deepseek-v4-pro` 或自定义模型）
+   - Base URL：`https://api.deepseek.com`
+   - 模型：`deepseek-flash`（也支持快捷切换 `deepseek-v4-pro` 或自定义模型；翻译时会自动关闭思考模式以提升速度、降低开销并避免空译文）
 4. 填入你的 DeepSeek API Key，点击「测试连接」验证成功即可使用。
 
 ## 跨电脑配置同步

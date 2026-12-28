@@ -23,15 +23,41 @@ export function buildChatCompletionsUrl(baseUrl: string): string {
   return `${trimmed}/chat/completions`;
 }
 
+export function isDeepSeekEndpoint(ai: OpenAICompatConfig): boolean {
+  return (
+    ai.preset === 'deepseek' ||
+    /(^|\.)deepseek\.com/i.test(ai.baseUrl) ||
+    /^deepseek-/i.test(ai.model.trim())
+  );
+}
+
+interface ContentPart {
+  type?: string;
+  text?: string;
+}
+
 interface ChatCompletionResult {
   choices?: Array<{
+    finish_reason?: string;
     message?: {
-      content?: string;
+      content?: string | ContentPart[];
+      reasoning_content?: string;
     };
   }>;
   error?: {
     message?: string;
   };
+}
+
+function extractMessageContent(raw: string | ContentPart[] | undefined): string {
+  if (typeof raw === 'string') return raw.trim();
+  if (Array.isArray(raw)) {
+    return raw
+      .map((part) => (part && typeof part.text === 'string' ? part.text : ''))
+      .join('')
+      .trim();
+  }
+  return '';
 }
 
 async function callChatCompletion(
@@ -65,6 +91,9 @@ async function callChatCompletion(
     temperature: options.temperature ?? 0.25,
     stream: false,
   };
+  if (isDeepSeekEndpoint(ai)) {
+    bodyObj.thinking = { type: 'disabled' };
+  }
   if (options.maxTokens) {
     bodyObj.max_tokens = options.maxTokens;
   }
@@ -90,11 +119,25 @@ async function callChatCompletion(
       }
 
       if (resp.ok) {
-        const content = data?.choices?.[0]?.message?.content;
-        if (typeof content !== 'string' || !content.trim()) {
-          throw new Error('模型返回内容为空');
+        if (!data) {
+          throw new Error('接口返回非 JSON 内容，请检查 Base URL 是否正确（如 https://api.deepseek.com）');
         }
-        return content.trim();
+        const choice = data.choices?.[0];
+        const content = extractMessageContent(choice?.message?.content);
+        if (!content) {
+          const hasReasoning =
+            typeof choice?.message?.reasoning_content === 'string' &&
+            choice.message.reasoning_content.trim().length > 0;
+          if (hasReasoning) {
+            if (choice?.finish_reason === 'length') {
+              throw new Error('模型思考过程耗尽了输出上限，未生成译文（请升级插件或增大输出上限）');
+            }
+            throw new Error('模型仅输出了思考过程（reasoning_content），未生成最终译文');
+          }
+          const suffix = choice?.finish_reason ? `（finish_reason: ${choice.finish_reason}）` : '';
+          throw new Error(`模型返回内容为空${suffix}`);
+        }
+        return content;
       }
 
       const apiMsg = data?.error?.message || text.slice(0, 180) || `HTTP ${resp.status}`;
@@ -217,7 +260,7 @@ export async function summarizeContextWithAI(params: {
       { role: 'system', content: system },
       { role: 'user', content: user },
     ],
-    { temperature: 0.2, timeoutMs: 20_000, retries: 0, maxTokens: 220 },
+    { temperature: 0.2, timeoutMs: 20_000, retries: 0, maxTokens: 600 },
   );
 }
 
@@ -236,7 +279,7 @@ export async function testAIConnection(ai: OpenAICompatConfig): Promise<TestAICo
           content: 'Good tools disappear into your workflow.',
         },
       ],
-      { temperature: 0.2, timeoutMs: 15_000, retries: 0, maxTokens: 60 },
+      { temperature: 0.2, timeoutMs: 15_000, retries: 0, maxTokens: 512 },
     );
     return {
       ok: true,
