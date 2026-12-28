@@ -1,24 +1,24 @@
-const gt = "qingyi_cache_v1";
-const m = "translations", T = "contexts";
-const M = /* @__PURE__ */ new Map(), D = /* @__PURE__ */ new Map();
-let P = null;
-function yt() {
+const Pt = "qingyi_cache_v1";
+const p = "translations", E = "contexts";
+const M = /* @__PURE__ */ new Map(), L = /* @__PURE__ */ new Map();
+let _ = null;
+function _t() {
   return typeof indexedDB < "u" && indexedDB !== null;
 }
-function C() {
-  return yt() ? P || (P = new Promise((t) => {
+function x() {
+  return _t() ? _ || (_ = new Promise((t) => {
     try {
-      const e = indexedDB.open(gt, 1);
+      const e = indexedDB.open(Pt, 1);
       e.onupgradeneeded = () => {
         const n = e.result;
-        n.objectStoreNames.contains(m) || n.createObjectStore(m, { keyPath: "key" }).createIndex("createdAt", "createdAt"), n.objectStoreNames.contains(T) || n.createObjectStore(T, { keyPath: "key" }).createIndex("createdAt", "createdAt");
+        n.objectStoreNames.contains(p) || n.createObjectStore(p, { keyPath: "key" }).createIndex("createdAt", "createdAt"), n.objectStoreNames.contains(E) || n.createObjectStore(E, { keyPath: "key" }).createIndex("createdAt", "createdAt");
       }, e.onsuccess = () => t(e.result), e.onerror = () => t(null);
     } catch {
       t(null);
     }
-  }), P) : Promise.resolve(null);
+  }), _) : Promise.resolve(null);
 }
-function J(t) {
+function ot(t) {
   let e = 3735928559 ^ t.length, n = 1103547991 ^ t.length;
   for (let o = 0; o < t.length; o++) {
     const r = t.charCodeAt(o);
@@ -26,7 +26,7 @@ function J(t) {
   }
   return e = Math.imul(e ^ e >>> 16, 2246822507) ^ Math.imul(n ^ n >>> 13, 3266489909), n = Math.imul(n ^ n >>> 16, 2246822507) ^ Math.imul(e ^ e >>> 13, 3266489909), (n >>> 0).toString(16).padStart(8, "0") + (e >>> 0).toString(16).padStart(8, "0");
 }
-function mt(t) {
+function kt(t) {
   const e = [
     t.provider,
     t.provider === "openai-compat" ? t.model : "gtx",
@@ -36,114 +36,114 @@ function mt(t) {
     t.scene,
     t.text.trim()
   ].join("|");
-  return `t_${J(e)}_${e.length}`;
+  return `t_${ot(e)}_${e.length}`;
 }
-function wt(t) {
+function vt(t) {
   const e = `${t.scene}|${t.targetLang}|${t.model}|${t.urlOrId}`;
-  return `c_${J(e)}`;
+  return `c_${ot(e)}`;
 }
-async function Q(t, e) {
-  const n = t === m ? M : D, o = await C();
+async function rt(t, e) {
+  const n = t === p ? M : L, o = await x();
   if (!o) {
     const r = n.get(e);
     return r ? Date.now() - r.createdAt > 12096e5 ? (n.delete(e), null) : r.value : null;
   }
   return new Promise((r) => {
     try {
-      const a = o.transaction(t, "readonly").objectStore(t).get(e);
-      a.onsuccess = () => {
-        const s = a.result;
-        if (!s) return r(null);
-        if (Date.now() - s.createdAt > 12096e5)
-          return pt(t, e), r(null);
-        r(s.value);
-      }, a.onerror = () => r(null);
+      const s = o.transaction(t, "readonly").objectStore(t).get(e);
+      s.onsuccess = () => {
+        const a = s.result;
+        if (!a) return r(null);
+        if (Date.now() - a.createdAt > 12096e5)
+          return It(t, e), r(null);
+        r(a.value);
+      }, s.onerror = () => r(null);
     } catch {
       r(null);
     }
   });
 }
-async function pt(t, e) {
-  const n = await C();
+async function It(t, e) {
+  const n = await x();
   if (n)
     try {
       n.transaction(t, "readwrite").objectStore(t).delete(e);
     } catch {
     }
 }
-async function Z(t, e, n, o) {
-  const r = t === m ? M : D, i = { key: e, value: n, createdAt: Date.now() }, a = await C();
-  if (!a) {
+async function it(t, e, n, o) {
+  const r = t === p ? M : L, i = { key: e, value: n, createdAt: Date.now() }, s = await x();
+  if (!s) {
     if (r.set(e, i), r.size > o) {
-      const s = r.keys().next().value;
-      s && r.delete(s);
+      const a = r.keys().next().value;
+      a && r.delete(a);
     }
     return;
   }
-  await new Promise((s) => {
+  await new Promise((a) => {
     try {
-      const c = a.transaction(t, "readwrite"), l = c.objectStore(t);
-      l.put(i);
-      const u = l.count();
-      u.onsuccess = () => {
-        const d = u.result - o;
-        if (d > 0) {
-          const h = l.index("createdAt");
-          let x = 0;
-          const f = h.openCursor();
-          f.onsuccess = () => {
-            const p = f.result;
-            p && x < d + 50 && (p.delete(), x++, p.continue());
+      const c = s.transaction(t, "readwrite"), u = c.objectStore(t);
+      u.put(i);
+      const l = u.count();
+      l.onsuccess = () => {
+        const f = l.result - o;
+        if (f > 0) {
+          const m = u.index("createdAt");
+          let P = 0;
+          const h = m.openCursor();
+          h.onsuccess = () => {
+            const S = h.result;
+            S && P < f + 50 && (S.delete(), P++, S.continue());
           };
         }
-      }, c.oncomplete = () => s(), c.onerror = () => s();
+      }, c.oncomplete = () => a(), c.onerror = () => a();
     } catch {
-      s();
+      a();
     }
   });
 }
-function Tt(t) {
-  return Q(m, t);
+function Dt(t) {
+  return rt(p, t);
 }
-function bt(t, e) {
-  return Z(m, t, e, 5e3);
+function Nt(t, e) {
+  return it(p, t, e, 5e3);
 }
-function Et(t) {
-  return Q(T, t);
+function Mt(t) {
+  return rt(E, t);
 }
-function At(t, e) {
-  return Z(T, t, e, 500);
+function Lt(t, e) {
+  return it(E, t, e, 500);
 }
-async function St() {
-  const t = await C();
+async function Ot() {
+  const t = await x();
   if (!t)
-    return { translations: M.size, contexts: D.size };
+    return { translations: M.size, contexts: L.size };
   const e = (r) => new Promise((i) => {
     try {
-      const s = t.transaction(r, "readonly").objectStore(r).count();
-      s.onsuccess = () => i(s.result), s.onerror = () => i(0);
+      const a = t.transaction(r, "readonly").objectStore(r).count();
+      a.onsuccess = () => i(a.result), a.onerror = () => i(0);
     } catch {
       i(0);
     }
   }), [n, o] = await Promise.all([
-    e(m),
-    e(T)
+    e(p),
+    e(E)
   ]);
   return { translations: n, contexts: o };
 }
-async function Ct() {
-  M.clear(), D.clear();
-  const t = await C();
+async function Rt() {
+  M.clear(), L.clear();
+  const t = await x();
   t && await new Promise((e) => {
     try {
-      const n = t.transaction([m, T], "readwrite");
-      n.objectStore(m).clear(), n.objectStore(T).clear(), n.oncomplete = () => e(), n.onerror = () => e();
+      const n = t.transaction([p, E], "readwrite");
+      n.objectStore(p).clear(), n.objectStore(E).clear(), n.oncomplete = () => e(), n.onerror = () => e();
     } catch {
       e();
     }
   });
 }
-function xt(t) {
+function $t(t) {
   if (!t) return [];
   const e = [];
   let n = 0;
@@ -154,31 +154,31 @@ function xt(t) {
   };
   for (; n < t.length; ) {
     const r = t.indexOf("==", n), i = t.indexOf("**", n);
-    let a = -1, s = null;
-    if (r !== -1 && (i === -1 || r < i) ? (a = r, s = "mark") : i !== -1 && (a = i, s = "bold"), a === -1 || !s) {
+    let s = -1, a = null;
+    if (r !== -1 && (i === -1 || r < i) ? (s = r, a = "mark") : i !== -1 && (s = i, a = "bold"), s === -1 || !a) {
       o(t.slice(n));
       break;
     }
-    const c = s === "mark" ? "==" : "**", l = t.indexOf(c, a + 2);
-    if (l === -1) {
-      o(t.slice(n, a + 2)), n = a + 2;
+    const c = a === "mark" ? "==" : "**", u = t.indexOf(c, s + 2);
+    if (u === -1) {
+      o(t.slice(n, s + 2)), n = s + 2;
       continue;
     }
-    a > n && o(t.slice(n, a));
-    const u = t.slice(a + 2, l);
-    !u || !u.trim() ? o(c + u + c) : e.push({ type: s, text: u }), n = l + 2;
+    s > n && o(t.slice(n, s));
+    const l = t.slice(s + 2, u);
+    !l || !l.trim() ? o(c + l + c) : e.push({ type: a, text: l }), n = u + 2;
   }
   return e;
 }
-function q(t) {
-  return t ? xt(t).map((e) => e.text).join("") : "";
+function V(t) {
+  return t ? $t(t).map((e) => e.text).join("") : "";
 }
-const tt = "https://translate.googleapis.com/translate_a/single", Pt = 10, kt = 3500, et = 3;
-function nt(t) {
+const at = "https://translate.googleapis.com/translate_a/single", Bt = 10, Ut = 3500, st = 3;
+function ct(t) {
   const e = t.toLowerCase();
   return e === "zh-cn" || e === "zh-hans" || e === "zh" ? "zh-CN" : e === "zh-tw" || e === "zh-hk" || e === "zh-hant" ? "zh-TW" : t;
 }
-function It(t) {
+function Kt(t) {
   if (!Array.isArray(t) || !Array.isArray(t[0]))
     throw new Error("Google 翻译返回格式异常");
   const e = [];
@@ -186,12 +186,12 @@ function It(t) {
     Array.isArray(n) && typeof n[0] == "string" && e.push(n[0]);
   return e.join("");
 }
-async function ot(t, e, n = 2) {
+async function ut(t, e, n = 2) {
   let o = null;
   for (let r = 0; r <= n; r++) {
-    const i = new AbortController(), a = setTimeout(() => i.abort(), 15e3);
+    const i = new AbortController(), s = setTimeout(() => i.abort(), 15e3);
     try {
-      const s = await fetch(t, {
+      const a = await fetch(t, {
         method: "POST",
         headers: {
           "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8"
@@ -199,85 +199,85 @@ async function ot(t, e, n = 2) {
         body: e,
         signal: i.signal
       });
-      if (s.ok) {
-        const c = await s.json();
-        return It(c);
+      if (a.ok) {
+        const c = await a.json();
+        return Kt(c);
       }
-      if (s.status === 429 || s.status >= 500) {
-        if (o = new Error(`Google 翻译请求受限 (${s.status})`), r < n) {
+      if (a.status === 429 || a.status >= 500) {
+        if (o = new Error(`Google 翻译请求受限 (${a.status})`), r < n) {
           await new Promise((c) => setTimeout(c, 400 * Math.pow(2, r)));
           continue;
         }
       } else
-        throw new Error(`Google 翻译请求失败 (${s.status})`);
-    } catch (s) {
-      if (o = s instanceof Error ? s : new Error(String(s)), r < n) {
+        throw new Error(`Google 翻译请求失败 (${a.status})`);
+    } catch (a) {
+      if (o = a instanceof Error ? a : new Error(String(a)), r < n) {
         await new Promise((c) => setTimeout(c, 400 * Math.pow(2, r)));
         continue;
       }
     } finally {
-      clearTimeout(a);
+      clearTimeout(s);
     }
   }
   throw o ?? new Error("Google 翻译请求失败");
 }
-async function H(t, e) {
+async function J(t, e) {
   if (!t.trim()) return t;
-  const n = nt(e), o = `${tt}?client=gtx&sl=auto&tl=${encodeURIComponent(n)}&dt=t`, r = `q=${encodeURIComponent(t)}`;
-  return (await ot(o, r)).trim();
+  const n = ct(e), o = `${at}?client=gtx&sl=auto&tl=${encodeURIComponent(n)}&dt=t`, r = `q=${encodeURIComponent(t)}`;
+  return (await ut(o, r)).trim();
 }
-async function rt(t, e) {
+async function lt(t, e) {
   const n = new Array(t.length);
   let o = 0;
   async function r() {
     for (; o < t.length; ) {
-      const a = o++;
-      n[a] = await t[a]();
+      const s = o++;
+      n[s] = await t[s]();
     }
   }
   const i = Array.from({ length: Math.min(e, t.length) }, () => r());
   return await Promise.all(i), n;
 }
-async function _t(t, e) {
+async function Gt(t, e) {
   if (t.length === 0) return [];
   if (t.length === 1)
-    return [await H(t[0], e)];
+    return [await J(t[0], e)];
   const n = `
 
 [[QY9X7]]
 
-`, o = /\s*\[\[\s*QY9X7\s*\]\]\s*/i, r = t.join(n), i = nt(e), a = `${tt}?client=gtx&sl=auto&tl=${encodeURIComponent(i)}&dt=t`;
+`, o = /\s*\[\[\s*QY9X7\s*\]\]\s*/i, r = t.join(n), i = ct(e), s = `${at}?client=gtx&sl=auto&tl=${encodeURIComponent(i)}&dt=t`;
   try {
-    const c = (await ot(a, `q=${encodeURIComponent(r)}`)).split(o);
+    const c = (await ut(s, `q=${encodeURIComponent(r)}`)).split(o);
     if (c.length === t.length)
-      return c.map((l) => l.trim());
+      return c.map((u) => u.trim());
   } catch {
   }
-  return rt(
-    t.map((s) => () => H(s, e)),
-    et
+  return lt(
+    t.map((a) => () => J(a, e)),
+    st
   );
 }
-async function vt(t, e) {
+async function jt(t, e) {
   if (t.length === 0) return [];
   const n = [];
   let o = [], r = 0;
-  for (const a of t) {
-    const s = a.length + 18;
-    (o.length >= Pt || o.length > 0 && r + s > kt) && (n.push(o), o = [], r = 0), o.push(a), r += s;
+  for (const s of t) {
+    const a = s.length + 18;
+    (o.length >= Bt || o.length > 0 && r + a > Ut) && (n.push(o), o = [], r = 0), o.push(s), r += a;
   }
-  return o.length > 0 && n.push(o), (await rt(
-    n.map((a) => () => _t(a, e)),
-    et
+  return o.length > 0 && n.push(o), (await lt(
+    n.map((s) => () => Gt(s, e)),
+    st
   )).flat();
 }
-const Nt = [
+const Ft = [
   { code: "zh-CN", label: "简体中文", englishName: "Simplified Chinese" },
   { code: "zh-TW", label: "繁體中文", englishName: "Traditional Chinese" },
   { code: "en", label: "English", englishName: "English" },
   { code: "ja", label: "日本語", englishName: "Japanese" },
   { code: "ko", label: "한국어", englishName: "Korean" }
-], Mt = {
+], zt = {
   schemaVersion: 1,
   updatedAt: 0,
   targetLang: "zh-CN",
@@ -311,7 +311,11 @@ const Nt = [
     bgOpacity: 0.65,
     hoverPause: !1
   }
-}, Dt = {
+}, qt = {
+  chromeSyncEnabled: !0,
+  chromeSyncLastAt: null,
+  chromeSyncBytes: 0,
+  chromeSyncError: null,
   googleClientId: "",
   connected: !1,
   userEmail: "",
@@ -325,11 +329,11 @@ const Nt = [
   accessToken: null,
   tokenExpiresAt: 0
 };
-function j(t) {
-  const e = Nt.find((n) => n.code === t);
+function z(t) {
+  const e = Ft.find((n) => n.code === t);
   return e ? e.englishName : t;
 }
-function S(t, e = Mt) {
+function A(t, e = zt) {
   return !t || typeof t != "object" ? {
     ...e,
     ai: { ...e.ai },
@@ -375,7 +379,7 @@ function S(t, e = Mt) {
     }
   };
 }
-function it(t, e) {
+function dt(t, e) {
   if (e === "subtitle")
     switch (t) {
       case "faithful":
@@ -396,13 +400,13 @@ function it(t, e) {
       return "风格要求：地道自然、本土化、细腻易读。按目标语言习惯重组长难句，彻底消除“翻译腔”（例如避免生硬的“当……的时候”“进行了……”“被……”堆砌），保留作者原本的语气与分寸。";
   }
 }
-function Lt(t) {
+function Yt(t) {
   const n = [
-    `你是一位资深文学与科技译者，负责将网页文章段落精准、细腻、本土化地翻译成 ${j(t.targetLang)} (${t.targetLang})。`,
+    `你是一位资深文学与科技译者，负责将网页文章段落精准、细腻、本土化地翻译成 ${z(t.targetLang)} (${t.targetLang})。`,
     "",
     "核心准则：",
     "1. 忠实原意：准确传达原文含义、逻辑关系、数字、语气和隐含态度，不无故增删事实，不过度脑补。",
-    `2. ${it(t.style, "article")}`,
+    `2. ${dt(t.style, "article")}`,
     "3. 保留专业元素：行内代码、API 名称、函数名、URL、数学符号和约定俗成的英文专有名词（必要时括号简注）保持原样。"
   ];
   return t.highlightKeyPoints ? n.push(
@@ -419,13 +423,13 @@ function Lt(t) {
   ), t.contextSummary?.trim() && n.push("", "文章背景与术语表（用于保持全篇译名与语境一致）：", t.contextSummary.trim()), t.customPromptNote?.trim() && n.push("", "用户额外偏好：", t.customPromptNote.trim()), n.join(`
 `);
 }
-function Ot(t) {
+function Ht(t) {
   const n = [
-    `你是一位经验丰富的双语视频字幕译制者，负责将视频字幕准确、自然地翻译成 ${j(t.targetLang)} (${t.targetLang})。`,
+    `你是一位经验丰富的双语视频字幕译制者，负责将视频字幕准确、自然地翻译成 ${z(t.targetLang)} (${t.targetLang})。`,
     "",
     "核心准则：",
     "1. 忠实原话意思和说话人情绪，结合上下文处理省略、代词和口语习惯表达。",
-    `2. ${it(t.style, "subtitle")}`,
+    `2. ${dt(t.style, "subtitle")}`,
     "3. 字幕要简洁利落、适合快速扫读；专有名词、技术名词保持一致。",
     "4. 严禁输出 ==、** 或任何 HTML/Markdown 样式标记。",
     "",
@@ -440,8 +444,8 @@ function Ot(t) {
   ), t.customPromptNote?.trim() && n.push("", "用户额外偏好：", t.customPromptNote.trim()), n.join(`
 `);
 }
-function Rt(t) {
-  const e = j(t.targetLang);
+function Xt(t) {
+  const e = z(t.targetLang);
   return {
     system: `你是专业翻译前置分析助手。请阅读提供的${t.scene === "subtitle" ? "视频字幕" : "网页文章"}标题与节选，输出一段极精炼的中文背景说明（严格不超过 120 字），包含：1) 领域主题与文风/语气；2) 3～8 个关键术语或专有名词的推荐 ${e} 译法（格式如 "container→容器"）。直接输出结果，不要标题或客套话。`,
     user: `标题：${t.title || "（无标题）"}
@@ -450,25 +454,25 @@ function Rt(t) {
 ${t.sampleText.slice(0, 2600)}`
   };
 }
-function $t(t) {
+function Wt(t) {
   return t.replace(/<\/p>/gi, "<\\/p>");
 }
-function X(t) {
-  return t.map((e, n) => `<p id="${n}">${$t(e)}</p>`).join(`
+function Q(t) {
+  return t.map((e, n) => `<p id="${n}">${Wt(e)}</p>`).join(`
 `);
 }
-function Y(t, e) {
+function Z(t, e) {
   const n = new Array(e).fill(null);
   if (!t) return n;
   const o = t.replace(/^\s*```(?:xml|html|text)?\s*\n?/i, "").replace(/\n?\s*```\s*$/i, "").trim(), r = /<p\s+id=["'](\d+)["']\s*>([\s\S]*?)<\/p>/gi;
-  let i, a = !1;
+  let i, s = !1;
   for (; (i = r.exec(o)) !== null; ) {
-    const s = Number.parseInt(i[1], 10);
-    Number.isInteger(s) && s >= 0 && s < e && (n[s] = i[2].replace(/<\\\/p>/gi, "</p>").trim(), a = !0);
+    const a = Number.parseInt(i[1], 10);
+    Number.isInteger(a) && a >= 0 && a < e && (n[a] = i[2].replace(/<\\\/p>/gi, "</p>").trim(), s = !0);
   }
-  return !a && e === 1 && o.length > 0 && !o.includes("<p id=") && (n[0] = o), n;
+  return !s && e === 1 && o.length > 0 && !o.includes("<p id=") && (n[0] = o), n;
 }
-function Ut(t) {
+function Vt(t) {
   const e = t.trim().replace(/\/+$/, "");
   if (!e)
     throw new Error("请先填写 API Base URL");
@@ -480,100 +484,100 @@ async function I(t, e, n = {}) {
     throw new Error("尚未填写 API Key，请在设置页配置或切换回免费 Google 翻译");
   if (!t.model.trim())
     throw new Error("尚未填写模型名称（例如 deepseek-flash）");
-  const i = Ut(t.baseUrl), a = n.timeoutMs ?? 35e3, s = n.retries ?? 1, c = {
+  const i = Vt(t.baseUrl), s = n.timeoutMs ?? 35e3, a = n.retries ?? 1, c = {
     "Content-Type": "application/json"
   };
   o && (c.Authorization = `Bearer ${o}`);
-  const l = {
+  const u = {
     model: t.model.trim(),
     messages: e,
     temperature: n.temperature ?? 0.25,
     stream: !1
   };
-  n.maxTokens && (l.max_tokens = n.maxTokens);
-  let u = null;
-  for (let d = 0; d <= s; d++) {
-    const h = new AbortController(), x = setTimeout(() => h.abort(), a);
+  n.maxTokens && (u.max_tokens = n.maxTokens);
+  let l = null;
+  for (let f = 0; f <= a; f++) {
+    const m = new AbortController(), P = setTimeout(() => m.abort(), s);
     try {
-      const f = await fetch(i, {
+      const h = await fetch(i, {
         method: "POST",
         headers: c,
-        body: JSON.stringify(l),
-        signal: h.signal
-      }), p = await f.text();
-      let R = null;
+        body: JSON.stringify(u),
+        signal: m.signal
+      }), S = await h.text();
+      let B = null;
       try {
-        R = JSON.parse(p);
+        B = JSON.parse(S);
       } catch {
       }
-      if (f.ok) {
-        const E = R?.choices?.[0]?.message?.content;
-        if (typeof E != "string" || !E.trim())
+      if (h.ok) {
+        const T = B?.choices?.[0]?.message?.content;
+        if (typeof T != "string" || !T.trim())
           throw new Error("模型返回内容为空");
-        return E.trim();
+        return T.trim();
       }
-      const z = R?.error?.message || p.slice(0, 180) || `HTTP ${f.status}`;
-      if (f.status === 401 || f.status === 403)
-        throw new Error(`API Key 无效或无权限 (${f.status})：${z}`);
-      if (f.status === 404)
-        throw new Error(`接口或模型不存在 (${f.status})：请检查 Base URL 与模型名`);
-      if (u = new Error(`AI 请求失败 (${f.status})：${z}`), (f.status === 429 || f.status >= 500) && d < s) {
-        await new Promise((E) => setTimeout(E, 600 * Math.pow(2, d)));
+      const W = B?.error?.message || S.slice(0, 180) || `HTTP ${h.status}`;
+      if (h.status === 401 || h.status === 403)
+        throw new Error(`API Key 无效或无权限 (${h.status})：${W}`);
+      if (h.status === 404)
+        throw new Error(`接口或模型不存在 (${h.status})：请检查 Base URL 与模型名`);
+      if (l = new Error(`AI 请求失败 (${h.status})：${W}`), (h.status === 429 || h.status >= 500) && f < a) {
+        await new Promise((T) => setTimeout(T, 600 * Math.pow(2, f)));
         continue;
       }
-      throw u;
-    } catch (f) {
-      if (f instanceof Error && f.name === "AbortError" ? u = new Error("AI 请求超时，请稍后重试") : u = f instanceof Error ? f : new Error(String(f)), d < s && !u.message.includes("API Key") && !u.message.includes("不存在")) {
-        await new Promise((p) => setTimeout(p, 500));
+      throw l;
+    } catch (h) {
+      if (h instanceof Error && h.name === "AbortError" ? l = new Error("AI 请求超时，请稍后重试") : l = h instanceof Error ? h : new Error(String(h)), f < a && !l.message.includes("API Key") && !l.message.includes("不存在")) {
+        await new Promise((S) => setTimeout(S, 500));
         continue;
       }
-      throw u;
+      throw l;
     } finally {
-      clearTimeout(x);
+      clearTimeout(P);
     }
   }
-  throw u ?? new Error("AI 请求失败");
+  throw l ?? new Error("AI 请求失败");
 }
-async function Bt(t) {
+async function Jt(t) {
   if (t.texts.length === 0) return [];
-  const e = t.scene === "subtitle" ? Ot({
+  const e = t.scene === "subtitle" ? Ht({
     targetLang: t.targetLang,
     style: t.style,
     contextSummary: t.contextSummary,
     recentDialogue: t.recentDialogue,
     customPromptNote: t.ai.customPromptNote
-  }) : Lt({
+  }) : Yt({
     targetLang: t.targetLang,
     style: t.style,
     highlightKeyPoints: t.highlightKeyPoints,
     contextSummary: t.contextSummary,
     customPromptNote: t.ai.customPromptNote
-  }), n = X(t.texts), o = await I(
+  }), n = Q(t.texts), o = await I(
     t.ai,
     [
       { role: "system", content: e },
       { role: "user", content: n }
     ],
     { temperature: 0.25 }
-  ), r = Y(o, t.texts.length), i = [];
-  for (let a = 0; a < r.length; a++)
-    r[a] === null && i.push(a);
+  ), r = Z(o, t.texts.length), i = [];
+  for (let s = 0; s < r.length; s++)
+    r[s] === null && i.push(s);
   return i.length > 0 && await Promise.all(
-    i.map(async (a) => {
-      const s = await I(
+    i.map(async (s) => {
+      const a = await I(
         t.ai,
         [
           { role: "system", content: e },
-          { role: "user", content: X([t.texts[a]]) }
+          { role: "user", content: Q([t.texts[s]]) }
         ],
         { temperature: 0.2, retries: 1 }
-      ), c = Y(s, 1);
-      r[a] = c[0] ?? s.trim();
+      ), c = Z(a, 1);
+      r[s] = c[0] ?? a.trim();
     })
-  ), r.map((a, s) => a && a.trim() ? a.trim() : t.texts[s]);
+  ), r.map((s, a) => s && s.trim() ? s.trim() : t.texts[a]);
 }
-async function Gt(t) {
-  const { system: e, user: n } = Rt({
+async function Qt(t) {
+  const { system: e, user: n } = Xt({
     title: t.title,
     sampleText: t.sampleText,
     scene: t.scene,
@@ -588,7 +592,7 @@ async function Gt(t) {
     { temperature: 0.2, timeoutMs: 2e4, retries: 0, maxTokens: 220 }
   );
 }
-async function Kt(t) {
+async function Zt(t) {
   const e = Date.now();
   try {
     const n = await I(
@@ -620,42 +624,42 @@ async function Kt(t) {
     };
   }
 }
-async function jt(t) {
+async function te(t) {
   const e = t.targetLang || t.config.targetLang, n = t.providerOverride || (t.scene === "subtitle" ? t.config.youtubeProvider : t.config.webProvider), o = n === "openai-compat" && t.scene === "article" && (t.highlightKeyPoints ?? t.config.web.highlightKeyPoints);
   if (t.texts.length === 0)
     return { ok: !0, translations: [], providerUsed: n, cacheHits: 0 };
-  const r = new Array(t.texts.length).fill(""), i = new Array(t.texts.length).fill(""), a = [], s = [];
+  const r = new Array(t.texts.length).fill(""), i = new Array(t.texts.length).fill(""), s = [], a = [];
   let c = 0;
-  for (let l = 0; l < t.texts.length; l++) {
-    const u = t.texts[l];
-    if (!u.trim()) {
-      r[l] = "";
+  for (let u = 0; u < t.texts.length; u++) {
+    const l = t.texts[u];
+    if (!l.trim()) {
+      r[u] = "";
       continue;
     }
-    const d = mt({
+    const f = kt({
       provider: n,
       model: t.config.ai.model.trim(),
       style: t.config.style,
       highlightKeyPoints: o,
       targetLang: e,
       scene: t.scene,
-      text: u
+      text: l
     });
-    if (i[l] = d, !t.skipCache) {
-      const h = await Tt(d);
-      if (h !== null) {
-        r[l] = t.scene === "subtitle" ? q(h) : h, c++;
+    if (i[u] = f, !t.skipCache) {
+      const m = await Dt(f);
+      if (m !== null) {
+        r[u] = t.scene === "subtitle" ? V(m) : m, c++;
         continue;
       }
     }
-    a.push(l), s.push(u);
+    s.push(u), a.push(l);
   }
-  if (s.length === 0)
+  if (a.length === 0)
     return { ok: !0, translations: r, providerUsed: n, cacheHits: c };
   try {
-    let l;
-    n === "openai-compat" ? l = await Bt({
-      texts: s,
+    let u;
+    n === "openai-compat" ? u = await Jt({
+      texts: a,
       ai: t.config.ai,
       targetLang: e,
       scene: t.scene,
@@ -663,44 +667,44 @@ async function jt(t) {
       highlightKeyPoints: o,
       contextSummary: t.config.smartContext ? t.contextSummary : void 0,
       recentDialogue: t.recentDialogue
-    }) : l = await vt(s, e);
-    for (let u = 0; u < a.length; u++) {
-      const d = a[u];
-      let h = l[u] ?? s[u];
-      t.scene === "subtitle" && (h = q(h)), r[d] = h, i[d] && h.trim() && bt(i[d], h);
+    }) : u = await jt(a, e);
+    for (let l = 0; l < s.length; l++) {
+      const f = s[l];
+      let m = u[l] ?? a[l];
+      t.scene === "subtitle" && (m = V(m)), r[f] = m, i[f] && m.trim() && Nt(i[f], m);
     }
     return { ok: !0, translations: r, providerUsed: n, cacheHits: c };
-  } catch (l) {
+  } catch (u) {
     return {
       ok: !1,
       translations: r,
       providerUsed: n,
       cacheHits: c,
-      error: l instanceof Error ? l.message : String(l)
+      error: u instanceof Error ? u.message : String(u)
     };
   }
 }
-async function Ft(t) {
+async function ee(t) {
   const e = t.scene === "subtitle" ? t.config.youtubeProvider : t.config.webProvider;
   if (!t.config.smartContext || e !== "openai-compat")
     return { ok: !0, summary: "" };
-  const n = t.targetLang || t.config.targetLang, o = wt({
+  const n = t.targetLang || t.config.targetLang, o = vt({
     urlOrId: t.urlOrId,
     targetLang: n,
     scene: t.scene,
     model: t.config.ai.model.trim()
-  }), r = await Et(o);
+  }), r = await Mt(o);
   if (r !== null)
     return { ok: !0, summary: r, cached: !0 };
   try {
-    const i = await Gt({
+    const i = await Qt({
       ai: t.config.ai,
       title: t.title,
       sampleText: t.sampleText,
       scene: t.scene,
       targetLang: n
     });
-    return i.trim() && At(o, i.trim()), { ok: !0, summary: i.trim(), cached: !1 };
+    return i.trim() && Lt(o, i.trim()), { ok: !0, summary: i.trim(), cached: !1 };
   } catch (i) {
     return {
       ok: !1,
@@ -709,71 +713,231 @@ async function Ft(t) {
     };
   }
 }
-const _ = "qingyi_config", B = "qingyi_sync_state", A = "qingyi_google_client_id";
-async function b() {
-  const t = await chrome.storage.local.get(_);
-  return S(t[_]);
-}
-async function zt(t, e = {}) {
-  const n = await b(), o = S(t, n);
-  return e.bumpUpdatedAt !== !1 && (o.updatedAt = Date.now()), await chrome.storage.local.set({ [_]: o }), o;
-}
-async function v(t) {
-  const e = S(t);
-  return await chrome.storage.local.set({ [_]: e }), e;
-}
+const D = "qingyi_config", G = "qingyi_sync_state", C = "qingyi_google_client_id";
 async function w() {
-  const e = (await chrome.storage.local.get(B))[B], n = {
-    ...Dt,
+  const t = await chrome.storage.local.get(D);
+  return A(t[D]);
+}
+async function ne(t, e = {}) {
+  const n = await w(), o = A(t, n);
+  return e.bumpUpdatedAt !== !1 && (o.updatedAt = Date.now()), await chrome.storage.local.set({ [D]: o }), o;
+}
+async function b(t) {
+  const e = A(t);
+  return await chrome.storage.local.set({ [D]: e }), e;
+}
+async function g() {
+  const e = (await chrome.storage.local.get(G))[G], n = {
+    ...qt,
     ...e && typeof e == "object" ? e : {}
   };
   if (!n.googleClientId)
     try {
-      const o = await chrome.storage.sync.get(A);
-      typeof o[A] == "string" && o[A].trim() && (n.googleClientId = o[A].trim());
+      const o = await chrome.storage.sync.get(C);
+      typeof o[C] == "string" && o[C].trim() && (n.googleClientId = o[C].trim());
     } catch {
     }
   return n;
 }
-async function g(t) {
+async function d(t) {
   const n = {
-    ...await w(),
+    ...await g(),
     ...t
   };
-  if (await chrome.storage.local.set({ [B]: n }), typeof t.googleClientId == "string")
+  if (await chrome.storage.local.set({ [G]: n }), typeof t.googleClientId == "string")
     try {
       await chrome.storage.sync.set({
-        [A]: t.googleClientId.trim()
+        [C]: t.googleClientId.trim()
       });
     } catch {
     }
   return n;
 }
-function qt(t) {
+function oe(t) {
   const { accessToken: e, ...n } = t;
   return n;
 }
 async function y() {
-  const [t, e] = await Promise.all([b(), w()]);
+  const [t, e] = await Promise.all([w(), g()]);
   return {
     config: t,
-    sync: qt(e)
+    sync: oe(e)
   };
 }
-const G = 1e5;
-function $(t) {
+const q = [
+  "qy_cfg_meta",
+  "qy_cfg_core",
+  "qy_cfg_ai",
+  "qy_cfg_domains"
+], re = 102400, yt = "qy_cfg_meta", ft = "qy_cfg_core", ht = "qy_cfg_ai", mt = "qy_cfg_domains";
+function ie(t) {
+  const { autoTranslateDomains: e, excludedDomains: n, ...o } = t.web;
+  return {
+    [yt]: {
+      schemaVersion: 1,
+      updatedAt: t.updatedAt
+    },
+    [ft]: {
+      targetLang: t.targetLang,
+      webProvider: t.webProvider,
+      youtubeProvider: t.youtubeProvider,
+      style: t.style,
+      smartContext: t.smartContext,
+      web: o,
+      youtube: t.youtube
+    },
+    [ht]: {
+      ...t.ai
+    },
+    [mt]: {
+      autoTranslateDomains: [...e],
+      excludedDomains: [...n]
+    }
+  };
+}
+function ae(t) {
+  const e = t[yt], n = t[ft];
+  if (!e || typeof e != "object" || !n || typeof n != "object")
+    return null;
+  const o = t[ht], r = t[mt], i = {
+    updatedAt: typeof e.updatedAt == "number" ? e.updatedAt : 0,
+    targetLang: n.targetLang,
+    webProvider: n.webProvider,
+    youtubeProvider: n.youtubeProvider,
+    style: n.style,
+    smartContext: n.smartContext,
+    ai: o && typeof o == "object" ? o : void 0,
+    web: {
+      ...n.web && typeof n.web == "object" ? n.web : {},
+      autoTranslateDomains: Array.isArray(r?.autoTranslateDomains) ? r.autoTranslateDomains : void 0,
+      excludedDomains: Array.isArray(r?.excludedDomains) ? r.excludedDomains : void 0
+    },
+    youtube: n.youtube && typeof n.youtube == "object" ? n.youtube : void 0
+  };
+  return A(i);
+}
+function gt(t) {
+  const e = new TextEncoder();
+  let n = 0;
+  for (const [o, r] of Object.entries(t))
+    n += e.encode(o).length, n += e.encode(JSON.stringify(r ?? null)).length;
+  return n;
+}
+function se(t, e) {
+  return e ? e.updatedAt > t.updatedAt ? "pull" : t.updatedAt > e.updatedAt ? "push" : "noop" : t.updatedAt > 0 ? "push" : "noop";
+}
+async function wt(t) {
+  if (typeof chrome.storage.sync.getBytesInUse == "function")
+    try {
+      return await chrome.storage.sync.getBytesInUse([...q]);
+    } catch {
+    }
+  return gt(t);
+}
+async function Y() {
+  const t = await chrome.storage.sync.get([...q]), e = ae(t), n = await wt(t);
+  return { config: e, bytes: n };
+}
+async function H(t) {
+  const e = ie(t), n = gt(e);
+  if (n > re)
+    throw new Error(`配置超出 Chrome 同步空间上限（${(n / 1024).toFixed(1)} KB / 100 KB），请精简域名列表`);
+  await chrome.storage.sync.set(e);
+  const o = await wt(e);
+  return await d({
+    chromeSyncLastAt: Date.now(),
+    chromeSyncBytes: o,
+    chromeSyncError: null
+  }), o;
+}
+async function O() {
+  try {
+    const [t, e] = await Promise.all([
+      w(),
+      Y()
+    ]), n = se(t, e.config);
+    return n === "pull" && e.config ? (await b(e.config), await d({
+      chromeSyncLastAt: Date.now(),
+      chromeSyncBytes: e.bytes,
+      chromeSyncError: null
+    })) : n === "push" ? await H(t) : await d({
+      chromeSyncLastAt: Date.now(),
+      chromeSyncBytes: e.bytes,
+      chromeSyncError: null
+    }), {
+      ok: !0,
+      action: n,
+      state: await y()
+    };
+  } catch (t) {
+    const e = t instanceof Error ? t.message : String(t);
+    return await d({ chromeSyncError: e }), {
+      ok: !1,
+      state: await y(),
+      error: e
+    };
+  }
+}
+async function ce() {
+  try {
+    const t = await Y();
+    if (!t.config) {
+      const e = "Chrome 账号云端尚无已保存的配置，请先在另一台已配置的电脑上推送一次";
+      return await d({ chromeSyncError: e }), {
+        ok: !1,
+        state: await y(),
+        error: e
+      };
+    }
+    return await b(t.config), await d({
+      chromeSyncLastAt: Date.now(),
+      chromeSyncBytes: t.bytes,
+      chromeSyncError: null
+    }), {
+      ok: !0,
+      action: "pull",
+      state: await y()
+    };
+  } catch (t) {
+    const e = t instanceof Error ? t.message : String(t);
+    return await d({ chromeSyncError: e }), {
+      ok: !1,
+      state: await y(),
+      error: e
+    };
+  }
+}
+async function ue() {
+  try {
+    const e = { ...await w(), updatedAt: Date.now() };
+    return await b(e), await H(e), {
+      ok: !0,
+      action: "push",
+      state: await y()
+    };
+  } catch (t) {
+    const e = t instanceof Error ? t.message : String(t);
+    return await d({ chromeSyncError: e }), {
+      ok: !1,
+      state: await y(),
+      error: e
+    };
+  }
+}
+const j = 1e5;
+function U(t) {
   let e = "";
   for (let n = 0; n < t.length; n++)
     e += String.fromCharCode(t[n]);
   return btoa(e);
 }
-function U(t) {
+function K(t) {
   const e = atob(t), n = new ArrayBuffer(e.length), o = new Uint8Array(n);
   for (let r = 0; r < e.length; r++)
     o[r] = e.charCodeAt(r);
   return o;
 }
-async function st(t, e, n) {
+async function pt(t, e, n) {
   const o = new TextEncoder(), r = await crypto.subtle.importKey(
     "raw",
     o.encode(t),
@@ -794,61 +958,61 @@ async function st(t, e, n) {
     ["encrypt", "decrypt"]
   );
 }
-async function Ht(t, e) {
+async function le(t, e) {
   if (!e)
     throw new Error("请先输入同步加密密码");
   const n = new ArrayBuffer(16), o = new Uint8Array(n);
   crypto.getRandomValues(o);
   const r = new ArrayBuffer(12), i = new Uint8Array(r);
   crypto.getRandomValues(i);
-  const a = await st(e, o, G), s = new TextEncoder(), c = await crypto.subtle.encrypt(
+  const s = await pt(e, o, j), a = new TextEncoder(), c = await crypto.subtle.encrypt(
     { name: "AES-GCM", iv: i },
-    a,
-    s.encode(t)
+    s,
+    a.encode(t)
   );
   return {
     qingyiEncrypted: !0,
     version: 1,
     alg: "AES-GCM",
     kdf: "PBKDF2",
-    iterations: G,
-    salt: $(o),
-    iv: $(i),
-    ciphertext: $(new Uint8Array(c))
+    iterations: j,
+    salt: U(o),
+    iv: U(i),
+    ciphertext: U(new Uint8Array(c))
   };
 }
-async function Xt(t, e) {
+async function de(t, e) {
   if (!e)
     throw new Error("云端配置已加密，请在同步设置中输入加密密码");
-  const n = U(t.salt), o = U(t.iv), r = U(t.ciphertext), i = await st(e, n, t.iterations || G);
+  const n = K(t.salt), o = K(t.iv), r = K(t.ciphertext), i = await pt(e, n, t.iterations || j);
   try {
-    const a = await crypto.subtle.decrypt({ name: "AES-GCM", iv: o }, i, r);
-    return new TextDecoder().decode(a);
+    const s = await crypto.subtle.decrypt({ name: "AES-GCM", iv: o }, i, r);
+    return new TextDecoder().decode(s);
   } catch {
     throw new Error("加密密码错误或云端文件已损坏，无法解密");
   }
 }
-function Yt(t) {
+function ye(t) {
   if (!t || typeof t != "object") return !1;
   const e = t;
   return e.qingyiEncrypted === !0 && e.alg === "AES-GCM" && typeof e.salt == "string" && typeof e.iv == "string" && typeof e.ciphertext == "string";
 }
-const Vt = [
+const fe = [
   "https://www.googleapis.com/auth/drive.file",
   "https://www.googleapis.com/auth/userinfo.email"
 ].join(" ");
-function at() {
+function St() {
   try {
     return !!chrome.runtime.getManifest().oauth2?.client_id;
   } catch {
     return !1;
   }
 }
-function Wt() {
+function he() {
   const t = new Uint8Array(16);
   return crypto.getRandomValues(t), Array.from(t, (e) => e.toString(16).padStart(2, "0")).join("");
 }
-function Jt(t) {
+function me(t) {
   const e = t.indexOf("#");
   if (e === -1) return {};
   const n = new URLSearchParams(t.slice(e + 1)), o = {};
@@ -856,7 +1020,7 @@ function Jt(t) {
     o[i] = r;
   }), o;
 }
-async function Qt(t) {
+async function ge(t) {
   return new Promise((e, n) => {
     chrome.identity.getAuthToken({ interactive: t }, (o) => {
       if (chrome.runtime.lastError)
@@ -868,57 +1032,57 @@ async function Qt(t) {
     });
   });
 }
-async function V(t, e) {
+async function tt(t, e) {
   const n = t.trim();
   if (!n)
     throw new Error("请先填写 Google OAuth Client ID");
-  const o = chrome.identity.getRedirectURL(), r = Wt(), i = new URL("https://accounts.google.com/o/oauth2/v2/auth");
-  i.searchParams.set("client_id", n), i.searchParams.set("redirect_uri", o), i.searchParams.set("response_type", "token"), i.searchParams.set("scope", Vt), i.searchParams.set("include_granted_scopes", "true"), i.searchParams.set("state", r), i.searchParams.set("prompt", e ? "select_account" : "none");
-  const a = await new Promise((u, d) => {
+  const o = chrome.identity.getRedirectURL(), r = he(), i = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+  i.searchParams.set("client_id", n), i.searchParams.set("redirect_uri", o), i.searchParams.set("response_type", "token"), i.searchParams.set("scope", fe), i.searchParams.set("include_granted_scopes", "true"), i.searchParams.set("state", r), i.searchParams.set("prompt", e ? "select_account" : "none");
+  const s = await new Promise((l, f) => {
     chrome.identity.launchWebAuthFlow(
       { url: i.toString(), interactive: e },
-      (h) => {
+      (m) => {
         if (chrome.runtime.lastError)
-          return d(new Error(chrome.runtime.lastError.message || "Google 授权窗口已取消或失败"));
-        if (!h)
-          return d(new Error("未收到 Google 授权回调"));
-        u(h);
+          return f(new Error(chrome.runtime.lastError.message || "Google 授权窗口已取消或失败"));
+        if (!m)
+          return f(new Error("未收到 Google 授权回调"));
+        l(m);
       }
     );
-  }), s = Jt(a);
-  if (s.error)
-    throw new Error(`Google 授权失败：${s.error_description || s.error}`);
-  if (s.state !== r)
+  }), a = me(s);
+  if (a.error)
+    throw new Error(`Google 授权失败：${a.error_description || a.error}`);
+  if (a.state !== r)
     throw new Error("Google 授权校验失败（state 不匹配）");
-  if (!s.access_token)
+  if (!a.access_token)
     throw new Error("Google 未返回 access_token");
-  const c = Number.parseInt(s.expires_in || "3600", 10), l = Date.now() + Math.max(60, c - 30) * 1e3;
-  return { token: s.access_token, expiresAt: l };
+  const c = Number.parseInt(a.expires_in || "3600", 10), u = Date.now() + Math.max(60, c - 30) * 1e3;
+  return { token: a.access_token, expiresAt: u };
 }
-async function Zt(t) {
-  const e = await w(), n = (t.clientIdOverride ?? e.googleClientId).trim();
+async function we(t) {
+  const e = await g(), n = (t.clientIdOverride ?? e.googleClientId).trim();
   if (e.accessToken && e.tokenExpiresAt > Date.now() + 6e4)
     return e.accessToken;
   let o;
-  if (at() && !n)
-    o = await Qt(t.interactive);
+  if (St() && !n)
+    o = await ge(t.interactive);
   else
     try {
-      o = await V(n, !1);
+      o = await tt(n, !1);
     } catch (r) {
       if (!t.interactive)
         throw new Error("Google 登录授权已过期，请在设置中点击「重新同步 / 重新连接」");
       if (r instanceof Error && r.message.includes("Client ID"))
         throw r;
-      o = await V(n, !0);
+      o = await tt(n, !0);
     }
-  return await g({
+  return await d({
     accessToken: o.token,
     tokenExpiresAt: o.expiresAt,
     ...t.clientIdOverride ? { googleClientId: n } : {}
   }), o.token;
 }
-async function te(t) {
+async function pe(t) {
   try {
     const e = await fetch("https://www.googleapis.com/oauth2/v2/userinfo", {
       headers: { Authorization: `Bearer ${t}` }
@@ -941,9 +1105,9 @@ async function te(t) {
   }
   return "";
 }
-async function ee(t) {
+async function Se(t) {
   if (t) {
-    at() && await new Promise((e) => {
+    St() && await new Promise((e) => {
       chrome.identity.removeCachedAuthToken({ token: t }, () => e());
     });
     try {
@@ -955,12 +1119,12 @@ async function ee(t) {
     }
   }
 }
-const N = "qingyi-config.json", ct = "https://www.googleapis.com/drive/v3/files", W = "https://www.googleapis.com/upload/drive/v3/files";
-function ne(t) {
+const N = "qingyi-config.json", bt = "https://www.googleapis.com/drive/v3/files", et = "https://www.googleapis.com/upload/drive/v3/files";
+function be(t) {
   return t.remoteConfig ? t.lastSyncedAt === null || t.remoteConfig.updatedAt > t.localConfig.updatedAt ? "pull" : t.localConfig.updatedAt > t.remoteConfig.updatedAt ? "push" : "noop" : "push";
 }
-async function F(t) {
-  const e = `name='${N}' and trashed=false`, n = `${ct}?q=${encodeURIComponent(e)}&fields=files(id,name,modifiedTime)&orderBy=modifiedTime%20desc&pageSize=5`, o = await fetch(n, {
+async function X(t) {
+  const e = `name='${N}' and trashed=false`, n = `${bt}?q=${encodeURIComponent(e)}&fields=files(id,name,modifiedTime)&orderBy=modifiedTime%20desc&pageSize=5`, o = await fetch(n, {
     headers: { Authorization: `Bearer ${t}` }
   });
   if (o.status === 401)
@@ -972,24 +1136,24 @@ async function F(t) {
   const r = await o.json();
   return r.files && r.files.length > 0 ? r.files[0] : null;
 }
-async function lt(t, e, n) {
-  const o = `${ct}/${encodeURIComponent(e)}?alt=media`, r = await fetch(o, {
+async function Et(t, e, n) {
+  const o = `${bt}/${encodeURIComponent(e)}?alt=media`, r = await fetch(o, {
     headers: { Authorization: `Bearer ${t}` }
   });
   if (r.status === 401)
     throw new Error("AUTH_EXPIRED");
   if (!r.ok) {
-    const a = await r.text();
-    throw new Error(`读取 Google 网盘配置失败 (${r.status})：${a.slice(0, 140)}`);
+    const s = await r.text();
+    throw new Error(`读取 Google 网盘配置失败 (${r.status})：${s.slice(0, 140)}`);
   }
   const i = await r.json();
-  if (Yt(i)) {
-    const a = await Xt(i, n), s = JSON.parse(a);
-    return S(s);
+  if (ye(i)) {
+    const s = await de(i, n), a = JSON.parse(s);
+    return A(a);
   }
-  return S(i);
+  return A(i);
 }
-function oe(t, e, n) {
+function Ee(t, e, n) {
   return [
     `--${n}`,
     "Content-Type: application/json; charset=UTF-8",
@@ -1003,41 +1167,41 @@ function oe(t, e, n) {
   ].join(`\r
 `);
 }
-async function ut(t, e, n, o) {
-  const r = JSON.stringify(e, null, 2), i = o.enabled ? JSON.stringify(await Ht(r, o.passphrase), null, 2) : r, a = "qingyi_boundary_" + Math.random().toString(36).slice(2), c = oe(n ? { name: N } : { name: N, mimeType: "application/json" }, i, a), l = n ? `${W}/${encodeURIComponent(n)}?uploadType=multipart&fields=id,name,modifiedTime` : `${W}?uploadType=multipart&fields=id,name,modifiedTime`, u = await fetch(l, {
+async function At(t, e, n, o) {
+  const r = JSON.stringify(e, null, 2), i = o.enabled ? JSON.stringify(await le(r, o.passphrase), null, 2) : r, s = "qingyi_boundary_" + Math.random().toString(36).slice(2), c = Ee(n ? { name: N } : { name: N, mimeType: "application/json" }, i, s), u = n ? `${et}/${encodeURIComponent(n)}?uploadType=multipart&fields=id,name,modifiedTime` : `${et}?uploadType=multipart&fields=id,name,modifiedTime`, l = await fetch(u, {
     method: n ? "PATCH" : "POST",
     headers: {
       Authorization: `Bearer ${t}`,
-      "Content-Type": `multipart/related; boundary=${a}`
+      "Content-Type": `multipart/related; boundary=${s}`
     },
     body: c
   });
-  if (u.status === 401)
+  if (l.status === 401)
     throw new Error("AUTH_EXPIRED");
-  if (!u.ok) {
-    const d = await u.text();
-    throw new Error(`上传配置到 Google 网盘失败 (${u.status})：${d.slice(0, 140)}`);
+  if (!l.ok) {
+    const f = await l.text();
+    throw new Error(`上传配置到 Google 网盘失败 (${l.status})：${f.slice(0, 140)}`);
   }
-  return await u.json();
+  return await l.json();
 }
-async function L(t, e) {
+async function R(t, e) {
   try {
-    return await Zt({ interactive: t, clientIdOverride: e });
+    return await we({ interactive: t, clientIdOverride: e });
   } catch (n) {
-    throw await g({
+    throw await d({
       lastError: n instanceof Error ? n.message : String(n)
     }), n;
   }
 }
-async function re(t) {
+async function Ae(t) {
   try {
-    const e = await L(!0, t), n = await te(e);
-    await g({
+    const e = await R(!0, t), n = await pe(e);
+    await d({
       connected: !0,
       userEmail: n,
       lastError: null
     });
-    const o = await O({ interactive: !1 });
+    const o = await $({ interactive: !1 });
     return o.ok ? {
       ok: !0,
       action: o.action ?? "connected",
@@ -1050,16 +1214,16 @@ async function re(t) {
     };
   } catch (e) {
     const n = e instanceof Error ? e.message : String(e);
-    return await g({ lastError: n }), {
+    return await d({ lastError: n }), {
       ok: !1,
       state: await y(),
       error: n
     };
   }
 }
-async function ie() {
-  const t = await w();
-  return await ee(t.accessToken), await g({
+async function Te() {
+  const t = await g();
+  return await Se(t.accessToken), await d({
     connected: !1,
     userEmail: "",
     driveFileId: "",
@@ -1072,39 +1236,39 @@ async function ie() {
     state: await y()
   };
 }
-async function O(t = {}) {
+async function $(t = {}) {
   const e = t.interactive ?? !1;
   try {
-    const n = await L(e), [o, r] = await Promise.all([b(), w()]), i = await F(n);
-    let a = null;
-    i && (a = await lt(n, i.id, r.syncPassphrase));
-    const s = ne({
+    const n = await R(e), [o, r] = await Promise.all([w(), g()]), i = await X(n);
+    let s = null;
+    i && (s = await Et(n, i.id, r.syncPassphrase));
+    const a = be({
       localConfig: o,
-      remoteConfig: a,
+      remoteConfig: s,
       lastSyncedAt: r.lastSyncedAt
     });
-    if (s === "pull" && a)
-      await v(a), await g({
+    if (a === "pull" && s)
+      await b(s), await d({
         driveFileId: i?.id ?? r.driveFileId,
         lastRemoteModifiedTime: i?.modifiedTime ?? null,
         lastSyncedAt: Date.now(),
         lastError: null
       });
-    else if (s === "push") {
+    else if (a === "push") {
       const c = o.updatedAt > 0 ? o : { ...o, updatedAt: Date.now() };
-      o.updatedAt === 0 && await v(c);
-      const l = await ut(n, c, i?.id ?? null, {
+      o.updatedAt === 0 && await b(c);
+      const u = await At(n, c, i?.id ?? null, {
         enabled: r.encryptSync,
         passphrase: r.syncPassphrase
       });
-      await g({
-        driveFileId: l.id,
-        lastRemoteModifiedTime: l.modifiedTime ?? null,
+      await d({
+        driveFileId: u.id,
+        lastRemoteModifiedTime: u.modifiedTime ?? null,
         lastSyncedAt: Date.now(),
         lastError: null
       });
     } else
-      await g({
+      await d({
         driveFileId: i?.id ?? r.driveFileId,
         lastRemoteModifiedTime: i?.modifiedTime ?? r.lastRemoteModifiedTime,
         lastSyncedAt: Date.now(),
@@ -1112,29 +1276,29 @@ async function O(t = {}) {
       });
     return {
       ok: !0,
-      action: s,
+      action: a,
       state: await y()
     };
   } catch (n) {
     const o = n instanceof Error ? n.message : String(n);
     if (o === "AUTH_EXPIRED") {
-      if (await g({ accessToken: null, tokenExpiresAt: 0 }), e)
-        return O({ interactive: !1 });
+      if (await d({ accessToken: null, tokenExpiresAt: 0 }), e)
+        return $({ interactive: !1 });
       const r = "Google 登录已过期，请点击「立即同步」重新授权";
-      return await g({ lastError: r }), { ok: !1, state: await y(), error: r };
+      return await d({ lastError: r }), { ok: !1, state: await y(), error: r };
     }
-    return await g({ lastError: o }), { ok: !1, state: await y(), error: o };
+    return await d({ lastError: o }), { ok: !1, state: await y(), error: o };
   }
 }
-async function se(t = !0) {
+async function Ce(t = !0) {
   try {
-    const e = await L(t), n = await w(), o = await F(e);
+    const e = await R(t), n = await g(), o = await X(e);
     if (!o) {
       const i = `Google 网盘中尚未找到 ${N}`;
-      return await g({ lastError: i }), { ok: !1, state: await y(), error: i };
+      return await d({ lastError: i }), { ok: !1, state: await y(), error: i };
     }
-    const r = await lt(e, o.id, n.syncPassphrase);
-    return await v(r), await g({
+    const r = await Et(e, o.id, n.syncPassphrase);
+    return await b(r), await d({
       driveFileId: o.id,
       lastRemoteModifiedTime: o.modifiedTime ?? null,
       lastSyncedAt: Date.now(),
@@ -1142,56 +1306,96 @@ async function se(t = !0) {
     }), { ok: !0, action: "pull", state: await y() };
   } catch (e) {
     const n = e instanceof Error ? e.message : String(e);
-    return await g({ lastError: n }), { ok: !1, state: await y(), error: n };
+    return await d({ lastError: n }), { ok: !1, state: await y(), error: n };
   }
 }
-async function dt(t = !0) {
+async function Tt(t = !0) {
   try {
-    const e = await L(t), [n, o] = await Promise.all([b(), w()]), r = await F(e), i = { ...n, updatedAt: Date.now() };
-    await v(i);
-    const a = await ut(e, i, r?.id ?? null, {
+    const e = await R(t), [n, o] = await Promise.all([w(), g()]), r = await X(e), i = { ...n, updatedAt: Date.now() };
+    await b(i);
+    const s = await At(e, i, r?.id ?? null, {
       enabled: o.encryptSync,
       passphrase: o.syncPassphrase
     });
-    return await g({
-      driveFileId: a.id,
-      lastRemoteModifiedTime: a.modifiedTime ?? null,
+    return await d({
+      driveFileId: s.id,
+      lastRemoteModifiedTime: s.modifiedTime ?? null,
       lastSyncedAt: Date.now(),
       lastError: null
     }), { ok: !0, action: "push", state: await y() };
   } catch (e) {
     const n = e instanceof Error ? e.message : String(e);
-    return await g({ lastError: n }), { ok: !1, state: await y(), error: n };
+    return await d({ lastError: n }), { ok: !1, state: await y(), error: n };
   }
 }
-const K = "qingyi-auto-sync";
-let k = null;
-function ae() {
-  k && clearTimeout(k), k = setTimeout(() => {
+const F = "qingyi-auto-sync";
+let k = null, v = null, nt = !1;
+function xe() {
+  v && clearTimeout(v), v = setTimeout(() => {
+    v = null, (async () => {
+      if ((await g()).chromeSyncEnabled)
+        try {
+          const e = await w();
+          await H(e);
+        } catch (e) {
+          const n = e instanceof Error ? e.message : String(e);
+          await d({ chromeSyncError: n });
+        }
+    })();
+  }, 600);
+}
+function Pe() {
+  xe(), k && clearTimeout(k), k = setTimeout(() => {
     k = null, (async () => {
-      const t = await w();
-      t.connected && t.autoSync && await dt(!1);
+      const t = await g();
+      t.connected && t.autoSync && await Tt(!1);
     })();
   }, 2500);
 }
-async function ft() {
+async function Ct() {
   try {
-    await chrome.alarms.get(K) || chrome.alarms.create(K, { periodInMinutes: 30 });
+    await chrome.alarms.get(F) || chrome.alarms.create(F, { periodInMinutes: 30 });
   } catch {
   }
 }
-async function ht() {
-  const t = await w();
-  t.connected && t.autoSync && await O({ interactive: !1 });
+async function _e() {
+  if (!nt) {
+    nt = !0;
+    try {
+      (await g()).chromeSyncEnabled && await O();
+    } catch {
+    }
+  }
+}
+async function xt() {
+  const t = await g();
+  t.chromeSyncEnabled && await O(), t.connected && t.autoSync && await $({ interactive: !1 });
 }
 chrome.runtime.onInstalled.addListener(() => {
-  ft();
+  Ct(), (async () => (await g()).chromeSyncEnabled && await O())();
 });
 chrome.runtime.onStartup.addListener(() => {
-  ft(), ht();
+  Ct(), xt();
 });
 chrome.alarms.onAlarm.addListener((t) => {
-  t.name === K && ht();
+  t.name === F && xt();
+});
+chrome.storage.onChanged.addListener((t, e) => {
+  e !== "sync" || !q.some((o) => o in t) || (async () => {
+    if ((await g()).chromeSyncEnabled)
+      try {
+        const [r, i] = await Promise.all([
+          w(),
+          Y()
+        ]);
+        i.config && i.config.updatedAt > r.updatedAt && (await b(i.config), await d({
+          chromeSyncLastAt: Date.now(),
+          chromeSyncBytes: i.bytes,
+          chromeSyncError: null
+        }));
+      } catch {
+      }
+  })();
 });
 chrome.commands.onCommand.addListener((t) => {
   t === "toggle-page-translate" && (async () => {
@@ -1200,17 +1404,23 @@ chrome.commands.onCommand.addListener((t) => {
     });
   })();
 });
-async function ce(t) {
+async function ke(t) {
   switch (t.type) {
     case "GET_STATE":
       return y();
     case "UPDATE_CONFIG":
-      return await zt(t.partial, { bumpUpdatedAt: !0 }), ae(), y();
+      return await ne(t.partial, { bumpUpdatedAt: !0 }), Pe(), y();
     case "UPDATE_SYNC_PREFS":
-      return await g(t.partial), y();
+      return await d(t.partial), y();
+    case "CHROME_SYNC_NOW":
+      return O();
+    case "CHROME_SYNC_PULL":
+      return ce();
+    case "CHROME_SYNC_PUSH":
+      return ue();
     case "TRANSLATE_BATCH": {
-      const e = await b();
-      return jt({
+      const e = await w();
+      return te({
         texts: t.texts,
         config: e,
         scene: t.scene,
@@ -1223,8 +1433,8 @@ async function ce(t) {
       });
     }
     case "SUMMARIZE_CONTEXT": {
-      const e = await b();
-      return Ft({
+      const e = await w();
+      return ee({
         urlOrId: t.urlOrId,
         title: t.title,
         sampleText: t.sampleText,
@@ -1234,28 +1444,29 @@ async function ce(t) {
       });
     }
     case "TEST_AI_CONNECTION":
-      return Kt(t.ai);
+      return Zt(t.ai);
     case "SYNC_CONNECT":
-      return re(t.googleClientId);
+      return Ae(t.googleClientId);
     case "SYNC_DISCONNECT":
-      return ie();
+      return Te();
     case "SYNC_NOW":
-      return O({ interactive: !0 });
+      return $({ interactive: !0 });
     case "SYNC_PULL":
-      return se(!0);
+      return Ce(!0);
     case "SYNC_PUSH":
-      return dt(!0);
+      return Tt(!0);
     case "GET_CACHE_STATS":
-      return { ok: !0, ...await St() };
+      return { ok: !0, ...await Ot() };
     case "CLEAR_CACHE":
-      return await Ct(), { ok: !0, translations: 0, contexts: 0 };
+      return await Rt(), { ok: !0, translations: 0, contexts: 0 };
     default:
       return { ok: !1, error: "未知消息类型" };
   }
 }
-chrome.runtime.onMessage.addListener((t, e, n) => !t || typeof t != "object" || !("type" in t) ? !1 : (ce(t).then((o) => n(o)).catch(
+chrome.runtime.onMessage.addListener((t, e, n) => !t || typeof t != "object" || !("type" in t) ? !1 : (ke(t).then((o) => n(o)).catch(
   (o) => n({
     ok: !1,
     error: o instanceof Error ? o.message : String(o)
   })
 ), !0));
+_e();
