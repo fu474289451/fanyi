@@ -1,5 +1,5 @@
 import { generateContextSummary, translateSegments } from '../providers';
-import { testAIConnection } from '../providers/openai-compat';
+import { fetchDeepSeekBalance, testAIConnection } from '../providers/openai-compat';
 import { clearAllCache, getCacheStats } from '../shared/cache';
 import {
   CHROME_SYNC_KEYS,
@@ -18,6 +18,12 @@ import {
   saveSyncState,
 } from '../shared/storage';
 import type { RuntimeMessage } from '../shared/types';
+import {
+  getUsageSummary,
+  isDeepSeekConfig,
+  resetUsageStats,
+  saveBalanceResult,
+} from '../shared/usage';
 import {
   connectGoogleDrive,
   disconnectGoogleDrive,
@@ -200,8 +206,10 @@ async function handleMessage(message: RuntimeMessage): Promise<unknown> {
         scene: message.scene,
         targetLang: message.targetLang,
         providerOverride: message.provider,
+        title: message.title,
         contextSummary: message.contextSummary,
-        recentDialogue: message.recentDialogue,
+        prevContext: message.prevContext,
+        nextContext: message.nextContext,
         highlightKeyPoints: message.highlightKeyPoints,
         skipCache: message.skipCache,
       });
@@ -251,6 +259,32 @@ async function handleMessage(message: RuntimeMessage): Promise<unknown> {
     case 'CLEAR_CACHE': {
       await clearAllCache();
       return { ok: true, translations: 0, contexts: 0 };
+    }
+
+    case 'GET_USAGE_SUMMARY': {
+      return getUsageSummary();
+    }
+
+    case 'REFRESH_DEEPSEEK_BALANCE': {
+      const ai = message.ai ?? (await getConfig()).ai;
+      if (!isDeepSeekConfig(ai) || !ai.apiKey.trim()) {
+        return getUsageSummary();
+      }
+      const current = await getUsageSummary();
+      if (!message.force && current.balance && Date.now() - current.balance.fetchedAt < 60_000) {
+        return current;
+      }
+      try {
+        const info = await fetchDeepSeekBalance(ai);
+        return saveBalanceResult(info, null);
+      } catch (err) {
+        const errMsg = err instanceof Error ? err.message : String(err);
+        return saveBalanceResult(current.balance, errMsg);
+      }
+    }
+
+    case 'RESET_USAGE_STATS': {
+      return resetUsageStats();
     }
 
     default:

@@ -65,6 +65,8 @@ export function hashString(input: string): string {
   return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0');
 }
 
+const PROMPT_VERSION = 'v2';
+
 export function makeTranslationCacheKey(params: {
   provider: ProviderId;
   model: string;
@@ -75,6 +77,7 @@ export function makeTranslationCacheKey(params: {
   text: string;
 }): string {
   const payload = [
+    PROMPT_VERSION,
     params.provider,
     params.provider === 'openai-compat' ? params.model : 'gtx',
     params.provider === 'openai-compat' ? params.style : 'plain',
@@ -92,7 +95,7 @@ export function makeContextCacheKey(params: {
   scene: TranslationScene;
   model: string;
 }): string {
-  const payload = `${params.scene}|${params.targetLang}|${params.model}|${params.urlOrId}`;
+  const payload = `${PROMPT_VERSION}|${params.scene}|${params.targetLang}|${params.model}|${params.urlOrId}`;
   return `c_${hashString(payload)}`;
 }
 

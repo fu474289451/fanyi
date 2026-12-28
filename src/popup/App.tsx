@@ -10,8 +10,16 @@ import type {
   SyncActionResponse,
   SyncableConfig,
   TranslationStyle,
+  UsageSummaryResponse,
   WebDisplayMode,
 } from '../shared/types';
+import {
+  formatBalance,
+  formatCost,
+  formatTokenCount,
+  getCacheHitRate,
+  isDeepSeekConfig,
+} from '../shared/usage';
 
 function sendBg<T>(msg: RuntimeMessage): Promise<T> {
   return chrome.runtime.sendMessage(msg) as Promise<T>;
@@ -41,15 +49,44 @@ export default function App() {
   const [tabId, setTabId] = useState<number | null>(null);
   const [tabUrl, setTabUrl] = useState<string>('');
   const [pageStatus, setPageStatus] = useState<PageStatusResponse | null>(null);
+  const [usageSummary, setUsageSummary] = useState<UsageSummaryResponse | null>(null);
+  const [balanceLoading, setBalanceLoading] = useState(false);
   const [syncBusy, setSyncBusy] = useState(false);
   const [syncTip, setSyncTip] = useState<string | null>(null);
 
   const isYT = isYouTubeWatchUrl(tabUrl);
   const unsupported = isUnsupportedUrl(tabUrl);
 
+  const refreshBalance = useCallback(async (force: boolean) => {
+    setBalanceLoading(true);
+    try {
+      const next = await sendBg<UsageSummaryResponse>({
+        type: 'REFRESH_DEEPSEEK_BALANCE',
+        force,
+      });
+      if (next?.ok) {
+        setUsageSummary(next);
+      }
+    } catch {
+      // ignore transient popup close/network errors
+    } finally {
+      setBalanceLoading(false);
+    }
+  }, []);
+
   const loadInitial = useCallback(async () => {
-    const state = await sendBg<ExtensionState>({ type: 'GET_STATE' });
+    const [state, summary] = await Promise.all([
+      sendBg<ExtensionState>({ type: 'GET_STATE' }),
+      sendBg<UsageSummaryResponse>({ type: 'GET_USAGE_SUMMARY' }).catch(() => null),
+    ]);
     setExtState(state);
+    if (summary?.ok) {
+      setUsageSummary(summary);
+    }
+
+    if (isDeepSeekConfig(state.config.ai) && state.config.ai.apiKey.trim()) {
+      void refreshBalance(false);
+    }
 
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (tab?.id !== undefined) {
@@ -64,11 +101,28 @@ export default function App() {
         }
       }
     }
-  }, []);
+  }, [refreshBalance]);
 
   useEffect(() => {
     void loadInitial();
   }, [loadInitial]);
+
+  useEffect(() => {
+    if (tabId === null || unsupported || !pageStatus?.active) return;
+    const timer = setInterval(() => {
+      sendTab<PageStatusResponse>(tabId, { type: 'GET_PAGE_STATUS' })
+        .then((status) => {
+          if (status) setPageStatus(status);
+        })
+        .catch(() => {});
+      sendBg<UsageSummaryResponse>({ type: 'GET_USAGE_SUMMARY' })
+        .then((summary) => {
+          if (summary?.ok) setUsageSummary(summary);
+        })
+        .catch(() => {});
+    }, 1500);
+    return () => clearInterval(timer);
+  }, [tabId, unsupported, pageStatus?.active]);
 
   const updateConfig = async (partial: DeepPartial<SyncableConfig>) => {
     const next = await sendBg<ExtensionState>({ type: 'UPDATE_CONFIG', partial });
@@ -428,6 +482,87 @@ export default function App() {
             ))}
           </div>
         )}
+
+        {(currentProvider === 'openai-compat' || (pageStatus?.sessionUsage?.requests ?? 0) > 0) && (() => {
+          const isDS = isDeepSeekConfig(config.ai);
+          const currency: 'CNY' | 'USD' = usageSummary?.balance?.currency === 'USD' ? 'USD' : 'CNY';
+          const session = pageStatus?.sessionUsage;
+          const sessionRequests = session?.requests ?? 0;
+          const sessionCost = currency === 'USD' ? (session?.costUsd ?? 0) : (session?.costCny ?? 0);
+          const sessionHitRate = session ? getCacheHitRate(session.promptCacheHitTokens, session.promptTokens) : 0;
+          const hasTranslated =
+            (pageStatus?.translatedCount ?? 0) > 0 || (pageStatus?.translatedCues ?? 0) > 0;
+          const todayBucket = usageSummary?.today;
+          const todayCost = currency === 'USD' ? (todayBucket?.costUsd ?? 0) : (todayBucket?.costCny ?? 0);
+          const balance = usageSummary?.balance;
+
+          return (
+            <div className="usage-box">
+              <div className="usage-row">
+                <span className="usage-label">{isYT ? '本视频消耗' : '本页消耗'}</span>
+                <span className="usage-right">
+                  {sessionRequests > 0 ? (
+                    <>
+                      <span className="usage-val">
+                        {session?.isDeepSeek || isDS
+                          ? formatCost(sessionCost, currency)
+                          : `${formatTokenCount(session?.totalTokens ?? 0)} tokens`}
+                      </span>
+                      {(session?.promptCacheHitTokens ?? 0) > 0 && (
+                        <span className="usage-sub">缓存 {sessionHitRate}%</span>
+                      )}
+                    </>
+                  ) : hasTranslated && currentProvider === 'openai-compat' ? (
+                    <span className="usage-val">
+                      {isDS ? `本地缓存 ${formatCost(0, currency)}` : '本地缓存 0'}
+                    </span>
+                  ) : (
+                    <span className="usage-val">
+                      {isDS ? formatCost(0, currency) : '0 tokens'}
+                    </span>
+                  )}
+                </span>
+              </div>
+
+              <div className="usage-row">
+                <span className="usage-sub">
+                  今日{' '}
+                  {isDS
+                    ? formatCost(todayCost, currency)
+                    : `${formatTokenCount(todayBucket?.totalTokens ?? 0)} tokens`}
+                </span>
+                {isDS && hasApiKey && (
+                  <span className="usage-right">
+                    <span
+                      className="usage-sub"
+                      title={
+                        balance
+                          ? `充值 ${formatBalance(balance.toppedUpBalance, balance.currency)} · 赠金 ${formatBalance(balance.grantedBalance, balance.currency)}`
+                          : usageSummary?.balanceError ?? '点击刷新查询余额'
+                      }
+                    >
+                      余额{' '}
+                      {balance
+                        ? formatBalance(balance.totalBalance, balance.currency)
+                        : usageSummary?.balanceError
+                          ? '查询失败'
+                          : '--'}
+                    </span>
+                    <button
+                      type="button"
+                      className="mini-refresh"
+                      disabled={balanceLoading}
+                      onClick={() => void refreshBalance(true)}
+                      title="刷新 DeepSeek 账户余额"
+                    >
+                      {balanceLoading ? '…' : '刷新'}
+                    </button>
+                  </span>
+                )}
+              </div>
+            </div>
+          );
+        })()}
       </section>
     </div>
   );

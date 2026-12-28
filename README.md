@@ -15,13 +15,15 @@
   - 独立双语覆盖层（零 `innerHTML`，兼容 Trusted Types），支持字号、透明度、双语顺序及「悬停字幕自动暂停」。
 - **双引擎自由切换**
   - 默认 **Google 免费翻译**（开箱即用，无需 Key）。
-  - 可选 **DeepSeek API**（兼容所有 OpenAI 格式接口，推荐 `deepseek-flash`），开启**上下文智能预读（Smart Context）**与分场景本土化 Prompt，译文细腻自然、忠于原意。
+  - 可选 **DeepSeek API**（兼容所有 OpenAI 格式接口，推荐 `deepseek-flash`），参考 Read Frog 社区高赞提示词方案（冲突优先级 + 理解后重写 + 反翻译腔负面清单 + 术语保真），并让网页与 YouTube 视频均结合**全篇标题/主题术语表 + 前后邻段/邻句上下文**进行翻译（静态全局上下文固定于 `system`，最大化命中 DeepSeek KVCache）。
+- **DeepSeek 消耗与余额显示**
+  - 实时统计本页 / 本视频消耗、今日消耗与累计消耗（自动按官方 Context Cache 命中与北京时间峰谷半价时段估算，支持 CNY / USD），并可一键查询 DeepSeek 官方账户余额（`/user/balance`）。
 - **跨电脑配置同步（零配置默认开启）**
   - 默认使用 Chrome 原生 **`chrome.storage.sync`**（跟随你登录 Chrome 的 Google 账号自动云同步），无需注册 Google Cloud、无需填 Client ID、无需额外登录。
   - 扩展已锁定固定公钥（所有电脑加载后插件 ID 均为 `ddflaggglejfbheeaopfglcemhcndjhf`），确保换电脑后自动同步你的 DeepSeek API Key、翻译风格、首行缩进、重点高亮与 YouTube 字幕设置。
   - 同时支持本地 JSON 导入/导出备份，以及可选的高级 Google 网盘文件同步（`qingyi-config.json`）。
 - **极简黑白系统主题 UI**
-  - 跟随系统浅色/深色主题（白底黑字 / 黑底白字），无渐变与多余装饰。
+  - 跟随系统浅色/深色主题（白底黑字 / 黑底白字），无渐变与多余装饰；工具栏图标采用简洁绿色圆圈。
 
 ## 不包含的功能（刻意做减法）
 
@@ -33,7 +35,7 @@
 
 ### 方式 A：直接下载免编译安装包（推荐）
 
-前往 [Releases](https://github.com/fu474289451/fanyi/releases) 下载最新 `prebuilt` zip 包解压后：
+前往 [Releases](https://github.com/fu474289451/fanyi/releases) 下载最新 `v1.0.3-prebuilt` zip 包解压后：
 
 1. Chrome 地址栏打开 `chrome://extensions/`
 2. 打开右上角「开发者模式」
@@ -52,12 +54,12 @@ pnpm run build
 
 ## 配置 DeepSeek API（推荐）
 
-1. 点击浏览器工具栏的「轻译」图标 → 右上角「设置」。
+1. 点击浏览器工具栏的绿色圆圈「轻译」图标 → 右上角「设置」。
 2. 在「翻译引擎与译文质量」中将网页阅读或 YouTube 字幕引擎切换为 **DeepSeek / AI 接口**。
 3. 预设默认已填好：
    - Base URL：`https://api.deepseek.com`
    - 模型：`deepseek-flash`（也支持快捷切换 `deepseek-v4-pro` 或自定义模型；翻译时会自动关闭思考模式以提升速度、降低开销并避免空译文）
-4. 填入你的 DeepSeek API Key，点击「测试连接」验证成功即可使用。
+4. 填入你的 DeepSeek API Key，点击「测试连接」验证成功即可使用；连接成功后会自动查询账户余额并在 Popup 与设置页实时展示消耗。
 
 ## 跨电脑配置同步
 

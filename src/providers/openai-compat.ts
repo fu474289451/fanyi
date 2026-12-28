@@ -1,9 +1,18 @@
 import type {
+  DeepSeekBalanceInfo,
   OpenAICompatConfig,
   TestAIConnectionResponse,
+  TokenUsage,
   TranslationScene,
   TranslationStyle,
 } from '../shared/types';
+import {
+  addTokenUsage,
+  emptyTokenUsage,
+  isDeepSeekConfig,
+  normalizeTokenUsage,
+  type RawApiUsage,
+} from '../shared/usage';
 import {
   buildArticleSystemPrompt,
   buildContextSummaryPrompt,
@@ -23,12 +32,21 @@ export function buildChatCompletionsUrl(baseUrl: string): string {
   return `${trimmed}/chat/completions`;
 }
 
+export function buildDeepSeekBalanceUrl(baseUrl: string): string {
+  const trimmed = baseUrl.trim();
+  if (!trimmed) {
+    return 'https://api.deepseek.com/user/balance';
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return `${parsed.origin}/user/balance`;
+  } catch {
+    return 'https://api.deepseek.com/user/balance';
+  }
+}
+
 export function isDeepSeekEndpoint(ai: OpenAICompatConfig): boolean {
-  return (
-    ai.preset === 'deepseek' ||
-    /(^|\.)deepseek\.com/i.test(ai.baseUrl) ||
-    /^deepseek-/i.test(ai.model.trim())
-  );
+  return isDeepSeekConfig(ai);
 }
 
 interface ContentPart {
@@ -44,9 +62,90 @@ interface ChatCompletionResult {
       reasoning_content?: string;
     };
   }>;
+  usage?: RawApiUsage;
   error?: {
     message?: string;
   };
+}
+
+interface DeepSeekBalanceApiResponse {
+  is_available?: boolean;
+  balance_infos?: Array<{
+    currency?: string;
+    total_balance?: string;
+    granted_balance?: string;
+    topped_up_balance?: string;
+  }>;
+  error?: {
+    message?: string;
+  };
+}
+
+export async function fetchDeepSeekBalance(ai: OpenAICompatConfig): Promise<DeepSeekBalanceInfo> {
+  if (!isDeepSeekEndpoint(ai)) {
+    throw new Error('当前接口不是 DeepSeek，不支持查询账户余额');
+  }
+  const apiKey = ai.apiKey.trim();
+  if (!apiKey) {
+    throw new Error('尚未填写 DeepSeek API Key');
+  }
+
+  const url = buildDeepSeekBalanceUrl(ai.baseUrl);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12_000);
+  try {
+    const resp = await fetch(url, {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      },
+      signal: controller.signal,
+    });
+
+    const text = await resp.text();
+    let data: DeepSeekBalanceApiResponse | null = null;
+    try {
+      data = JSON.parse(text) as DeepSeekBalanceApiResponse;
+    } catch {
+      // non-JSON response
+    }
+
+    if (!resp.ok) {
+      const apiMsg = data?.error?.message || text.slice(0, 120) || `HTTP ${resp.status}`;
+      if (resp.status === 401 || resp.status === 403) {
+        throw new Error(`余额查询失败：API Key 无效或无权限 (${resp.status})`);
+      }
+      throw new Error(`余额查询失败 (${resp.status})：${apiMsg}`);
+    }
+
+    const infos = Array.isArray(data?.balance_infos) ? data.balance_infos : [];
+    if (infos.length === 0) {
+      throw new Error('余额接口未返回账户明细');
+    }
+
+    const cnyEntry = infos.find((item) => item.currency?.toUpperCase() === 'CNY');
+    const positiveCny = cnyEntry && Number.parseFloat(cnyEntry.total_balance ?? '0') > 0 ? cnyEntry : null;
+    const firstPositive = infos.find((item) => Number.parseFloat(item.total_balance ?? '0') > 0);
+    const chosen = positiveCny ?? cnyEntry ?? firstPositive ?? infos[0];
+    const currency: 'CNY' | 'USD' = chosen.currency?.toUpperCase() === 'USD' ? 'USD' : 'CNY';
+
+    return {
+      isAvailable: Boolean(data?.is_available),
+      currency,
+      totalBalance: String(chosen.total_balance ?? '0.00'),
+      grantedBalance: String(chosen.granted_balance ?? '0.00'),
+      toppedUpBalance: String(chosen.topped_up_balance ?? '0.00'),
+      fetchedAt: Date.now(),
+    };
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new Error('余额查询超时，请稍后重试');
+    }
+    throw err instanceof Error ? err : new Error(String(err));
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function extractMessageContent(raw: string | ContentPart[] | undefined): string {
@@ -64,7 +163,7 @@ async function callChatCompletion(
   ai: OpenAICompatConfig,
   messages: Array<{ role: 'system' | 'user'; content: string }>,
   options: { temperature?: number; timeoutMs?: number; retries?: number; maxTokens?: number } = {},
-): Promise<string> {
+): Promise<{ content: string; usage: TokenUsage }> {
   const apiKey = ai.apiKey.trim();
   const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(ai.baseUrl.trim());
   if (!apiKey && !isLocal) {
@@ -137,7 +236,10 @@ async function callChatCompletion(
           const suffix = choice?.finish_reason ? `（finish_reason: ${choice.finish_reason}）` : '';
           throw new Error(`模型返回内容为空${suffix}`);
         }
-        return content;
+        return {
+          content,
+          usage: normalizeTokenUsage(data.usage),
+        };
       }
 
       const apiMsg = data?.error?.message || text.slice(0, 180) || `HTTP ${resp.status}`;
@@ -180,30 +282,38 @@ export async function translateWithOpenAICompat(params: {
   scene: TranslationScene;
   style: TranslationStyle;
   highlightKeyPoints: boolean;
+  title?: string;
   contextSummary?: string;
-  recentDialogue?: string[];
-}): Promise<string[]> {
-  if (params.texts.length === 0) return [];
+  prevContext?: string[];
+  nextContext?: string[];
+}): Promise<{ translations: string[]; usage: TokenUsage }> {
+  if (params.texts.length === 0) {
+    return { translations: [], usage: emptyTokenUsage() };
+  }
 
   const systemPrompt =
     params.scene === 'subtitle'
       ? buildSubtitleSystemPrompt({
           targetLang: params.targetLang,
           style: params.style,
+          title: params.title,
           contextSummary: params.contextSummary,
-          recentDialogue: params.recentDialogue,
           customPromptNote: params.ai.customPromptNote,
         })
       : buildArticleSystemPrompt({
           targetLang: params.targetLang,
           style: params.style,
           highlightKeyPoints: params.highlightKeyPoints,
+          title: params.title,
           contextSummary: params.contextSummary,
           customPromptNote: params.ai.customPromptNote,
         });
 
-  const userPayload = encodeBatchPayload(params.texts);
-  const raw = await callChatCompletion(
+  const userPayload = encodeBatchPayload(params.texts, {
+    prevContext: params.prevContext,
+    nextContext: params.nextContext,
+  });
+  const firstRes = await callChatCompletion(
     params.ai,
     [
       { role: 'system', content: systemPrompt },
@@ -211,8 +321,9 @@ export async function translateWithOpenAICompat(params: {
     ],
     { temperature: 0.25 },
   );
+  let totalUsage = firstRes.usage;
 
-  const decoded = decodeBatchPayload(raw, params.texts.length);
+  const decoded = decodeBatchPayload(firstRes.content, params.texts.length);
 
   // Retry only missing indices individually so partial failures stay clean
   const missingIndices: number[] = [];
@@ -221,23 +332,38 @@ export async function translateWithOpenAICompat(params: {
   }
 
   if (missingIndices.length > 0) {
-    await Promise.all(
+    const retryUsages = await Promise.all(
       missingIndices.map(async (idx) => {
-        const singleRaw = await callChatCompletion(
+        const singlePrev = idx > 0 ? [params.texts[idx - 1]] : params.prevContext;
+        const singleNext = idx + 1 < params.texts.length ? [params.texts[idx + 1]] : params.nextContext;
+        const singleRes = await callChatCompletion(
           params.ai,
           [
             { role: 'system', content: systemPrompt },
-            { role: 'user', content: encodeBatchPayload([params.texts[idx]]) },
+            {
+              role: 'user',
+              content: encodeBatchPayload([params.texts[idx]], {
+                prevContext: singlePrev,
+                nextContext: singleNext,
+              }),
+            },
           ],
           { temperature: 0.2, retries: 1 },
         );
-        const singleDecoded = decodeBatchPayload(singleRaw, 1);
-        decoded[idx] = singleDecoded[0] ?? singleRaw.trim();
+        const singleDecoded = decodeBatchPayload(singleRes.content, 1);
+        decoded[idx] = singleDecoded[0] ?? singleRes.content.trim();
+        return singleRes.usage;
       }),
     );
+    for (const u of retryUsages) {
+      totalUsage = addTokenUsage(totalUsage, u);
+    }
   }
 
-  return decoded.map((val, idx) => (val && val.trim() ? val.trim() : params.texts[idx]));
+  return {
+    translations: decoded.map((val, idx) => (val && val.trim() ? val.trim() : params.texts[idx])),
+    usage: totalUsage,
+  };
 }
 
 export async function summarizeContextWithAI(params: {
@@ -246,7 +372,7 @@ export async function summarizeContextWithAI(params: {
   sampleText: string;
   scene: TranslationScene;
   targetLang: string;
-}): Promise<string> {
+}): Promise<{ summary: string; usage: TokenUsage }> {
   const { system, user } = buildContextSummaryPrompt({
     title: params.title,
     sampleText: params.sampleText,
@@ -254,7 +380,7 @@ export async function summarizeContextWithAI(params: {
     targetLang: params.targetLang,
   });
 
-  return callChatCompletion(
+  const res = await callChatCompletion(
     params.ai,
     [
       { role: 'system', content: system },
@@ -262,12 +388,13 @@ export async function summarizeContextWithAI(params: {
     ],
     { temperature: 0.2, timeoutMs: 20_000, retries: 0, maxTokens: 600 },
   );
+  return { summary: res.content, usage: res.usage };
 }
 
 export async function testAIConnection(ai: OpenAICompatConfig): Promise<TestAIConnectionResponse> {
   const started = Date.now();
   try {
-    const sample = await callChatCompletion(
+    const { content: sample } = await callChatCompletion(
       ai,
       [
         {

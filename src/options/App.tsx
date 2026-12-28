@@ -20,8 +20,16 @@ import type {
   SyncableConfig,
   TestAIConnectionResponse,
   TranslationStyle,
+  UsageSummaryResponse,
   WebTheme,
 } from '../shared/types';
+import {
+  formatBalance,
+  formatCost,
+  formatTokenCount,
+  getCacheHitRate,
+  isDeepSeekConfig,
+} from '../shared/usage';
 
 function sendBg<T>(msg: RuntimeMessage): Promise<T> {
   return chrome.runtime.sendMessage(msg) as Promise<T>;
@@ -61,6 +69,8 @@ export default function App() {
   const [showApiKey, setShowApiKey] = useState(false);
   const [testingAI, setTestingAI] = useState(false);
   const [testResult, setTestResult] = useState<TestAIConnectionResponse | null>(null);
+  const [usageSummary, setUsageSummary] = useState<UsageSummaryResponse | null>(null);
+  const [balanceBusy, setBalanceBusy] = useState(false);
   const [syncBusy, setSyncBusy] = useState(false);
   const [syncNotice, setSyncNotice] = useState<{ kind: 'ok' | 'err' | 'info'; text: string } | null>(null);
   const [copiedRedirect, setCopiedRedirect] = useState(false);
@@ -84,17 +94,40 @@ export default function App() {
     return `https://${EXTENSION_ID_HINT}.chromiumapp.org/`;
   }, []);
 
+  const refreshBalance = async (force: boolean, aiOverride?: SyncableConfig['ai']) => {
+    setBalanceBusy(true);
+    try {
+      const next = await sendBg<UsageSummaryResponse>({
+        type: 'REFRESH_DEEPSEEK_BALANCE',
+        force,
+        ai: aiOverride,
+      });
+      if (next?.ok) {
+        setUsageSummary(next);
+      }
+    } finally {
+      setBalanceBusy(false);
+    }
+  };
+
   useEffect(() => {
     void (async () => {
-      const [state, stats] = await Promise.all([
+      const [state, stats, summary] = await Promise.all([
         sendBg<ExtensionState>({ type: 'GET_STATE' }),
         sendBg<CacheStatsResponse>({ type: 'GET_CACHE_STATS' }),
+        sendBg<UsageSummaryResponse>({ type: 'GET_USAGE_SUMMARY' }).catch(() => null),
       ]);
       setExtState(state);
       setAutoDomainsDraft(formatDomainList(state.config.web.autoTranslateDomains));
       setExcludedDomainsDraft(formatDomainList(state.config.web.excludedDomains));
       if (stats?.ok) {
         setCacheStats({ translations: stats.translations, contexts: stats.contexts });
+      }
+      if (summary?.ok) {
+        setUsageSummary(summary);
+      }
+      if (isDeepSeekConfig(state.config.ai) && state.config.ai.apiKey.trim()) {
+        void refreshBalance(false, state.config.ai);
       }
     })();
 
@@ -158,8 +191,19 @@ export default function App() {
         ai: config.ai,
       });
       setTestResult(res);
+      if (res.ok && isDeepSeekConfig(config.ai)) {
+        void refreshBalance(true, config.ai);
+      }
     } finally {
       setTestingAI(false);
+    }
+  };
+
+  const handleResetUsage = async () => {
+    const res = await sendBg<UsageSummaryResponse>({ type: 'RESET_USAGE_STATS' });
+    if (res?.ok) {
+      setUsageSummary(res);
+      flashSaved();
     }
   };
 
@@ -445,10 +489,102 @@ export default function App() {
             </div>
           )}
 
+          {(isDeepSeekConfig(config.ai) || (usageSummary?.total.requests ?? 0) > 0) && (() => {
+            const isDS = isDeepSeekConfig(config.ai);
+            const hasKey = Boolean(config.ai.apiKey.trim());
+            const balance = usageSummary?.balance;
+            const currency: 'CNY' | 'USD' = balance?.currency === 'USD' ? 'USD' : 'CNY';
+            const today = usageSummary?.today;
+            const total = usageSummary?.total;
+            const todayPrompt = (today?.promptCacheHitTokens ?? 0) + (today?.promptCacheMissTokens ?? 0);
+            const todayHitRate = getCacheHitRate(today?.promptCacheHitTokens ?? 0, todayPrompt);
+            const todayCost = currency === 'USD' ? (today?.costUsd ?? 0) : (today?.costCny ?? 0);
+            const totalCost = currency === 'USD' ? (total?.costUsd ?? 0) : (total?.costCny ?? 0);
+
+            return (
+              <div className="usage-panel">
+                <div className="usage-grid">
+                  <div className="usage-stat">
+                    <span className="usage-stat-label">DeepSeek 账户余额</span>
+                    <span className="usage-stat-val">
+                      {!isDS
+                        ? '非 DeepSeek'
+                        : !hasKey
+                          ? '待填 Key'
+                          : balance
+                            ? formatBalance(balance.totalBalance, balance.currency)
+                            : '--'}
+                    </span>
+                    <span className="usage-stat-sub">
+                      {!isDS
+                        ? '仅 DeepSeek 官方接口支持余额查询'
+                        : !hasKey
+                          ? '填写 API Key 后可实时查询'
+                          : balance
+                            ? `充值 ${formatBalance(balance.toppedUpBalance, balance.currency)} · 赠金 ${formatBalance(balance.grantedBalance, balance.currency)}`
+                            : usageSummary?.balanceError ?? '点击下方刷新余额'}
+                    </span>
+                  </div>
+
+                  <div className="usage-stat">
+                    <span className="usage-stat-label">今日消耗（估算）</span>
+                    <span className="usage-stat-val">
+                      {isDS
+                        ? formatCost(todayCost, currency)
+                        : `${formatTokenCount(today?.totalTokens ?? 0)} tokens`}
+                    </span>
+                    <span className="usage-stat-sub">
+                      {today?.requests ?? 0} 次 · {formatTokenCount(today?.totalTokens ?? 0)} tokens
+                      {todayPrompt > 0 ? ` · 缓存 ${todayHitRate}%` : ''}
+                    </span>
+                  </div>
+
+                  <div className="usage-stat">
+                    <span className="usage-stat-label">累计消耗（估算）</span>
+                    <span className="usage-stat-val">
+                      {isDS
+                        ? formatCost(totalCost, currency)
+                        : `${formatTokenCount(total?.totalTokens ?? 0)} tokens`}
+                    </span>
+                    <span className="usage-stat-sub">
+                      {total?.requests ?? 0} 次 · {formatTokenCount(total?.totalTokens ?? 0)} tokens
+                    </span>
+                  </div>
+                </div>
+
+                <div className="usage-footer">
+                  <div className="btn-row">
+                    {isDS && (
+                      <button
+                        type="button"
+                        className="btn"
+                        disabled={balanceBusy || !hasKey}
+                        onClick={() => void refreshBalance(true, config.ai)}
+                      >
+                        {balanceBusy ? '查询中…' : '刷新余额'}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() => void handleResetUsage()}
+                    >
+                      清零本地统计
+                    </button>
+                  </div>
+                  <span className="usage-note">
+                    已按官方 Context Cache 命中与北京时间峰谷定价估算（当前：
+                    {usageSummary?.isPeakNow ? '高峰标准时段' : '错峰半价时段'}）
+                  </span>
+                </div>
+              </div>
+            );
+          })()}
+
           <div className="switch-row">
             <div className="switch-meta">
               <span className="switch-title">上下文智能预读（Smart Context）</span>
-              <span className="switch-desc">翻译前先用极短请求总结文章/视频领域与核心术语，让译文更准确统一（AI 模式生效）。</span>
+              <span className="switch-desc">网页与 YouTube 视频均自动结合「全篇主题术语表 + 前后段落/台词上下文」翻译，消除指代歧义并保持全篇术语一致（AI 模式生效）。</span>
             </div>
             <label className="switch">
               <input

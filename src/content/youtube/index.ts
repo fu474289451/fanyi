@@ -3,10 +3,13 @@ import { shouldSkipTranslation } from '../../shared/language';
 import type {
   PageStatusResponse,
   RuntimeMessage,
+  SessionUsageInfo,
   SummarizeContextResponse,
   SyncableConfig,
+  TokenUsage,
   TranslateBatchResponse,
 } from '../../shared/types';
+import { emptySessionUsage, isDeepSeekConfig } from '../../shared/usage';
 import { YouTubeOverlay } from './overlay';
 import { mergeCaptionCues, parseYouTubeCaptions, type MergedCue } from './parser';
 
@@ -48,6 +51,28 @@ let mountTimer: ReturnType<typeof setInterval> | null = null;
 let attachedVideo: HTMLVideoElement | null = null;
 let rafPending = false;
 let sessionToken = 0;
+let sessionUsage: SessionUsageInfo = emptySessionUsage(false);
+
+function accumulateSessionUsage(resp: {
+  usage?: TokenUsage;
+  costCny?: number;
+  costUsd?: number;
+  isDeepSeek?: boolean;
+}): void {
+  if (!resp.usage && resp.costCny === undefined && resp.costUsd === undefined) return;
+  const promptTokens =
+    (resp.usage?.promptCacheHitTokens ?? 0) + (resp.usage?.promptCacheMissTokens ?? 0);
+  sessionUsage = {
+    requests: sessionUsage.requests + 1,
+    promptTokens: sessionUsage.promptTokens + promptTokens,
+    promptCacheHitTokens: sessionUsage.promptCacheHitTokens + (resp.usage?.promptCacheHitTokens ?? 0),
+    completionTokens: sessionUsage.completionTokens + (resp.usage?.completionTokens ?? 0),
+    totalTokens: sessionUsage.totalTokens + (resp.usage?.totalTokens ?? 0),
+    costCny: sessionUsage.costCny + (resp.costCny ?? 0),
+    costUsd: sessionUsage.costUsd + (resp.costUsd ?? 0),
+    isDeepSeek: Boolean(resp.isDeepSeek ?? sessionUsage.isDeepSeek),
+  };
+}
 
 const overlay = new YouTubeOverlay(config.youtube, () => {
   void setEnabled(!enabled);
@@ -143,23 +168,35 @@ async function ensureVideoContext(token: number): Promise<string> {
   }
   if (cues.length === 0) return '';
 
-  const sampleText = cues
-    .slice(0, 45)
+  const sampledCues = cues.slice(0, 30);
+  if (cues.length > 50) {
+    const midStart = Math.floor(cues.length / 2) - 6;
+    sampledCues.push(...cues.slice(midStart, midStart + 12));
+  }
+  const transcriptSample = sampledCues
     .map((c) => c.text)
     .join(' ')
-    .slice(0, 2600);
+    .slice(0, 2200);
+
+  const metaParts: string[] = [];
+  if (currentVideoMeta.author) metaParts.push(`频道：${currentVideoMeta.author}`);
+  if (currentVideoMeta.description) metaParts.push(`简介：${currentVideoMeta.description}`);
+  metaParts.push(`字幕节选：${transcriptSample}`);
 
   try {
     const resp = await sendMessage<SummarizeContextResponse>({
       type: 'SUMMARIZE_CONTEXT',
       urlOrId: `yt:${currentVideoId}`,
       title: currentVideoMeta.title || document.title,
-      sampleText: `${currentVideoMeta.description ? currentVideoMeta.description + '\n\n' : ''}${sampleText}`,
+      sampleText: metaParts.join('\n\n').slice(0, 2800),
       scene: 'subtitle',
     });
     if (token !== sessionToken) return '';
     contextReadyForVideo = currentVideoId;
     contextSummary = resp?.ok ? resp.summary : '';
+    if (resp?.ok && !resp.cached) {
+      accumulateSessionUsage(resp);
+    }
     return contextSummary;
   } catch {
     return '';
@@ -191,10 +228,16 @@ async function runTranslationLoop(token: number): Promise<void> {
       if (batch.length === 0) break;
 
       const firstId = batch[0].id;
-      const recentDialogue: string[] = [];
-      for (let id = Math.max(0, firstId - 4); id < firstId; id++) {
+      const lastId = batch[batch.length - 1].id;
+      const prevContext: string[] = [];
+      for (let id = Math.max(0, firstId - 3); id < firstId; id++) {
         const prev = cues[id];
-        if (prev) recentDialogue.push(prev.text);
+        if (prev) prevContext.push(prev.text);
+      }
+      const nextContext: string[] = [];
+      for (let id = lastId + 1; id <= Math.min(cues.length - 1, lastId + 2); id++) {
+        const next = cues[id];
+        if (next) nextContext.push(next.text);
       }
 
       batch.forEach((c) => inFlightIds.add(c.id));
@@ -204,8 +247,10 @@ async function runTranslationLoop(token: number): Promise<void> {
         texts: batch.map((c) => c.text),
         scene: 'subtitle',
         provider: config.youtubeProvider,
+        title: currentVideoMeta.title || document.title,
         contextSummary: summary || undefined,
-        recentDialogue,
+        prevContext,
+        nextContext,
         highlightKeyPoints: false,
       });
 
@@ -219,6 +264,7 @@ async function runTranslationLoop(token: number): Promise<void> {
       }
 
       lastError = null;
+      accumulateSessionUsage(resp);
       for (let i = 0; i < batch.length; i++) {
         const out = resp.translations[i]?.trim();
         translations.set(batch[i].id, out || batch[i].text);
@@ -243,6 +289,7 @@ function resetVideoState(newVideoId: string): void {
   contextReadyForVideo = '';
   lastError = null;
   workerRunning = false;
+  sessionUsage = emptySessionUsage(isDeepSeekConfig(config.ai));
   overlay.setState(enabled, false);
 
   if (newVideoId) {
@@ -291,6 +338,7 @@ function handleCapturedCaptions(detail: CapturedCaptionDetail): void {
   contextReadyForVideo = '';
   lastError = null;
   workerRunning = false;
+  sessionUsage = emptySessionUsage(isDeepSeekConfig(config.ai));
 
   overlay.mount();
   overlay.setState(enabled, true);
@@ -327,6 +375,7 @@ function getStatus(): PageStatusResponse {
     totalCues: cues.length,
     provider: config.youtubeProvider,
     lastError,
+    sessionUsage,
   };
 }
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildArticleSystemPrompt,
+  buildContextSummaryPrompt,
   buildSubtitleSystemPrompt,
   decodeBatchPayload,
   encodeBatchPayload,
@@ -14,13 +15,20 @@ describe('prompts and XML batch framing', () => {
     expect(encoded).toContain('<p id="1">Second with <\\/p> literal tag.</p>');
 
     const decoded = decodeBatchPayload(
-      '```xml\n<p id="0">第一段。</p>\n<p id="1">第二段含 </p> 标签。</p>\n```'.replace(
-        '</p> 标签。</p>',
-        '<\\/p> 标签。</p>',
-      ),
+      '```xml\n<p id="0">第一段。</p>\n<p id="1">第二段含 <\\/p> 标签。</p>\n```',
       2,
     );
     expect(decoded).toEqual(['第一段。', '第二段含 </p> 标签。']);
+  });
+
+  it('wraps target segments with prev_context and next_context when provided', () => {
+    const encoded = encodeBatchPayload(['Current paragraph.'], {
+      prevContext: ['Previous <p id="9">line</p>.'],
+      nextContext: ['Next paragraph.'],
+    });
+    expect(encoded).toContain('<prev_context>\nPrevious line.\n</prev_context>');
+    expect(encoded).toContain('<translate>\n<p id="0">Current paragraph.</p>\n</translate>');
+    expect(encoded).toContain('<next_context>\nNext paragraph.\n</next_context>');
   });
 
   it('returns null for missing IDs so caller can retry individually', () => {
@@ -32,16 +40,22 @@ describe('prompts and XML batch framing', () => {
     expect(decodeBatchPayload('你好，世界！', 1)).toEqual(['你好，世界！']);
   });
 
-  it('includes highlight instructions and context only when requested', () => {
+  it('builds Read Frog #820-style article prompt with static context, priority, and highlight toggle', () => {
     const withHl = buildArticleSystemPrompt({
       targetLang: 'zh-CN',
       style: 'natural',
       highlightKeyPoints: true,
-      contextSummary: '技术文章：container→容器',
+      title: 'Building Reliable Agents',
+      contextSummary: '技术文章：container→容器；Agent→保留英文',
     });
+    expect(withHl).toContain('冲突优先级');
+    expect(withHl).toContain('翻译腔负面清单');
+    expect(withHl).toContain('理解后重写');
     expect(withHl).toContain('==...==');
     expect(withHl).toContain('**...**');
+    expect(withHl).toContain('Building Reliable Agents');
     expect(withHl).toContain('container→容器');
+    expect(withHl).toContain('<prev_context>');
 
     const noHl = buildArticleSystemPrompt({
       targetLang: 'zh-CN',
@@ -52,15 +66,29 @@ describe('prompts and XML batch framing', () => {
     expect(noHl).toContain('精准忠实');
   });
 
-  it('forbids emphasis markup in YouTube subtitle prompt and injects recent dialogue', () => {
+  it('builds YouTube subtitle prompt forbidding emphasis markup and placing static title/summary', () => {
     const prompt = buildSubtitleSystemPrompt({
       targetLang: 'zh-CN',
       style: 'natural',
-      contextSummary: 'AI 工程播客',
-      recentDialogue: ['Wait, what did you just ship?'],
+      title: 'AI Engineering Podcast #42',
+      contextSummary: 'AI 工程播客；LLM→大模型',
     });
     expect(prompt).toContain('严禁输出 ==');
+    expect(prompt).toContain('字幕组水准');
+    expect(prompt).toContain('AI Engineering Podcast #42');
     expect(prompt).toContain('AI 工程播客');
-    expect(prompt).toContain('Wait, what did you just ship?');
+    expect(prompt).toContain('<prev_context>');
+  });
+
+  it('builds concise context summary prompt capped at 180 chars with glossary', () => {
+    const { system, user } = buildContextSummaryPrompt({
+      title: 'Demo Article',
+      sampleText: 'Agents rely on clean tool definitions and context windows.',
+      scene: 'article',
+      targetLang: 'zh-CN',
+    });
+    expect(system).toContain('180 字');
+    expect(system).toContain('5～10 个');
+    expect(user).toContain('Demo Article');
   });
 });

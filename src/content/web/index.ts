@@ -2,15 +2,19 @@ import { DEFAULT_CONFIG, matchesDomainRule, mergeConfig } from '../../shared/def
 import type {
   PageStatusResponse,
   RuntimeMessage,
+  SessionUsageInfo,
   SummarizeContextResponse,
   SyncableConfig,
+  TokenUsage,
   TranslateBatchResponse,
 } from '../../shared/types';
+import { emptySessionUsage, isDeepSeekConfig } from '../../shared/usage';
 import {
   collectTranslatableElements,
   extractArticleContextSample,
   extractCleanText,
   findNearestTranslatableBlock,
+  getArticleTitle,
 } from './dom-extractor';
 import {
   applyDisplayMode,
@@ -23,6 +27,8 @@ import {
 
 const MAX_BATCH_SIZE = 6;
 const MAX_BATCH_CHARS = 1800;
+const MAX_BATCH_CONCURRENCY = 2;
+const NEIGHBOR_CLIP_CHARS = 240;
 
 let config: SyncableConfig = mergeConfig(DEFAULT_CONFIG);
 let pageActive = false;
@@ -30,12 +36,36 @@ let contextSummary = '';
 let contextFetchedForUrl = '';
 let contextPromise: Promise<string> | null = null;
 let lastError: string | null = null;
+let orderedBlocks: HTMLElement[] = [];
+let sessionUsage: SessionUsageInfo = emptySessionUsage(false);
+
+function accumulateSessionUsage(resp: {
+  usage?: TokenUsage;
+  costCny?: number;
+  costUsd?: number;
+  isDeepSeek?: boolean;
+}): void {
+  if (!resp.usage && resp.costCny === undefined && resp.costUsd === undefined) return;
+  const promptTokens =
+    (resp.usage?.promptCacheHitTokens ?? 0) + (resp.usage?.promptCacheMissTokens ?? 0);
+  sessionUsage = {
+    requests: sessionUsage.requests + 1,
+    promptTokens: sessionUsage.promptTokens + promptTokens,
+    promptCacheHitTokens: sessionUsage.promptCacheHitTokens + (resp.usage?.promptCacheHitTokens ?? 0),
+    completionTokens: sessionUsage.completionTokens + (resp.usage?.completionTokens ?? 0),
+    totalTokens: sessionUsage.totalTokens + (resp.usage?.totalTokens ?? 0),
+    costCny: sessionUsage.costCny + (resp.costCny ?? 0),
+    costUsd: sessionUsage.costUsd + (resp.costUsd ?? 0),
+    isDeepSeek: Boolean(resp.isDeepSeek ?? sessionUsage.isDeepSeek),
+  };
+}
 
 const translatedMap = new Map<HTMLElement, string>();
 const inFlightSet = new Set<HTMLElement>();
 const pendingQueue: HTMLElement[] = [];
 const queuedSet = new Set<HTMLElement>();
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
+let flushRunning = false;
 
 let intersectionObserver: IntersectionObserver | null = null;
 let mutationObserver: MutationObserver | null = null;
@@ -82,6 +112,9 @@ async function ensureContextSummary(): Promise<string> {
       });
       contextFetchedForUrl = currentUrl;
       contextSummary = resp?.ok ? resp.summary : '';
+      if (resp?.ok && !resp.cached) {
+        accumulateSessionUsage(resp);
+      }
       return contextSummary;
     } catch {
       return '';
@@ -108,7 +141,49 @@ function enqueueElement(el: HTMLElement): void {
   scheduleFlush();
 }
 
-async function translateGroup(elements: HTMLElement[]): Promise<void> {
+function clipText(raw: string): string {
+  const clean = raw.replace(/\s+/g, ' ').trim();
+  return clean.length > NEIGHBOR_CLIP_CHARS ? clean.slice(0, NEIGHBOR_CLIP_CHARS) + '…' : clean;
+}
+
+function getNeighborContext(elements: HTMLElement[]): {
+  prevContext: string[];
+  nextContext: string[];
+} {
+  if (elements.length === 0) return { prevContext: [], nextContext: [] };
+  if (orderedBlocks.length === 0) {
+    orderedBlocks = collectTranslatableElements(document, config.targetLang);
+  }
+
+  let firstIdx = -1;
+  let lastIdx = -1;
+  for (const el of elements) {
+    const idx = orderedBlocks.indexOf(el);
+    if (idx === -1) continue;
+    if (firstIdx === -1 || idx < firstIdx) firstIdx = idx;
+    if (idx > lastIdx) lastIdx = idx;
+  }
+
+  if (firstIdx === -1) {
+    return { prevContext: [], nextContext: [] };
+  }
+
+  const prevContext: string[] = [];
+  for (let i = Math.max(0, firstIdx - 2); i < firstIdx; i++) {
+    const t = clipText(extractCleanText(orderedBlocks[i]));
+    if (t) prevContext.push(t);
+  }
+
+  const nextContext: string[] = [];
+  if (lastIdx + 1 < orderedBlocks.length) {
+    const t = clipText(extractCleanText(orderedBlocks[lastIdx + 1]));
+    if (t) nextContext.push(t);
+  }
+
+  return { prevContext, nextContext };
+}
+
+async function translateGroup(elements: HTMLElement[], summaryOverride?: string): Promise<void> {
   const validEls: HTMLElement[] = [];
   const texts: string[] = [];
 
@@ -124,7 +199,9 @@ async function translateGroup(elements: HTMLElement[]): Promise<void> {
 
   if (validEls.length === 0) return;
 
-  const summary = await ensureContextSummary();
+  const summary = summaryOverride !== undefined ? summaryOverride : await ensureContextSummary();
+  const { prevContext, nextContext } = getNeighborContext(validEls);
+  const title = getArticleTitle(document);
 
   try {
     const resp = await sendMessage<TranslateBatchResponse>({
@@ -132,7 +209,10 @@ async function translateGroup(elements: HTMLElement[]): Promise<void> {
       texts,
       scene: 'article',
       provider: config.webProvider,
+      title: title || undefined,
       contextSummary: summary || undefined,
+      prevContext,
+      nextContext,
       highlightKeyPoints: config.web.highlightKeyPoints,
     });
 
@@ -151,6 +231,7 @@ async function translateGroup(elements: HTMLElement[]): Promise<void> {
     }
 
     lastError = null;
+    accumulateSessionUsage(resp);
     for (let i = 0; i < validEls.length; i++) {
       const el = validEls[i];
       inFlightSet.delete(el);
@@ -176,27 +257,49 @@ async function translateGroup(elements: HTMLElement[]): Promise<void> {
   }
 }
 
-async function flushQueue(): Promise<void> {
-  while (pendingQueue.length > 0) {
-    const batch: HTMLElement[] = [];
-    let batchChars = 0;
+function takeNextBatch(): HTMLElement[] {
+  const batch: HTMLElement[] = [];
+  let batchChars = 0;
 
-    while (pendingQueue.length > 0 && batch.length < MAX_BATCH_SIZE) {
-      const el = pendingQueue.shift()!;
-      queuedSet.delete(el);
-      if (translatedMap.has(el) || inFlightSet.has(el) || !el.isConnected) continue;
-      const len = extractCleanText(el).length;
-      if (batch.length > 0 && batchChars + len > MAX_BATCH_CHARS) {
-        pendingQueue.unshift(el);
-        queuedSet.add(el);
-        break;
-      }
-      batch.push(el);
-      batchChars += len;
+  while (pendingQueue.length > 0 && batch.length < MAX_BATCH_SIZE) {
+    const el = pendingQueue.shift()!;
+    queuedSet.delete(el);
+    if (translatedMap.has(el) || inFlightSet.has(el) || !el.isConnected) continue;
+    const len = extractCleanText(el).length;
+    if (batch.length > 0 && batchChars + len > MAX_BATCH_CHARS) {
+      pendingQueue.unshift(el);
+      queuedSet.add(el);
+      break;
     }
+    batch.push(el);
+    batchChars += len;
+  }
 
-    if (batch.length > 0) {
-      await translateGroup(batch);
+  return batch;
+}
+
+async function flushQueue(): Promise<void> {
+  if (flushRunning) return;
+  flushRunning = true;
+
+  try {
+    // Wait once for Smart Context so concurrent batches share the exact same system prompt (KVCache hit)
+    const summary = await ensureContextSummary();
+
+    const worker = async () => {
+      while (pendingQueue.length > 0) {
+        const batch = takeNextBatch();
+        if (batch.length === 0) break;
+        await translateGroup(batch, summary);
+      }
+    };
+
+    const workers = Array.from({ length: MAX_BATCH_CONCURRENCY }, () => worker());
+    await Promise.all(workers);
+  } finally {
+    flushRunning = false;
+    if (pendingQueue.length > 0) {
+      scheduleFlush();
     }
   }
 }
@@ -240,6 +343,7 @@ function startMutationObserver(): void {
     scanTimer = setTimeout(() => {
       if (!pageActive) return;
       const els = collectTranslatableElements(document, config.targetLang);
+      orderedBlocks = els;
       observeElements(els);
     }, 350);
   });
@@ -306,6 +410,7 @@ function activatePageTranslation(): void {
   pageActive = true;
   updateFabState();
   const els = collectTranslatableElements(document, config.targetLang);
+  orderedBlocks = els;
   observeElements(els);
   startMutationObserver();
 }
@@ -323,6 +428,8 @@ function deactivatePageTranslation(): void {
   }
   translatedMap.clear();
   inFlightSet.clear();
+  orderedBlocks = [];
+  sessionUsage = emptySessionUsage(isDeepSeekConfig(config.ai));
   lastError = null;
   updateFabState();
 }
@@ -362,6 +469,7 @@ function getStatus(): PageStatusResponse {
     totalCount,
     provider: config.webProvider,
     lastError,
+    sessionUsage,
   };
 }
 

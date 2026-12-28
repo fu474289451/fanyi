@@ -182,17 +182,21 @@ export function findNearestTranslatableBlock(
   return isTranslatableBlock(block, targetLang) ? block : null;
 }
 
-export function extractArticleContextSample(doc: Document = document): {
-  title: string;
-  sampleText: string;
-} {
-  const title = (
+export function getArticleTitle(doc: Document = document): string {
+  return (
     doc.querySelector('article h1, main h1, h1')?.textContent ||
     doc.title ||
     ''
   )
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+export function extractArticleContextSample(doc: Document = document): {
+  title: string;
+  sampleText: string;
+} {
+  const title = getArticleTitle(doc);
 
   const container = findMainContainer(doc);
   const blocks = collectTranslatableElements(container, 'en'); // extract regardless of target check
@@ -204,8 +208,8 @@ export function extractArticleContextSample(doc: Document = document): {
     if (t.length < 30) continue;
     snippets.push(t);
     total += t.length;
-    if (total >= 2400 || snippets.length >= 12) break;
+    if (total >= 2600 || snippets.length >= 14) break;
   }
 
-  return { title, sampleText: snippets.join('\n\n').slice(0, 2600) };
+  return { title, sampleText: snippets.join('\n\n').slice(0, 2800) };
 }

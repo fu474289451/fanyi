@@ -91,8 +91,10 @@ export interface TranslateBatchRequest {
   scene: TranslationScene;
   targetLang?: string;
   provider?: ProviderId;
+  title?: string;
   contextSummary?: string;
-  recentDialogue?: string[];
+  prevContext?: string[];
+  nextContext?: string[];
   highlightKeyPoints?: boolean;
   skipCache?: boolean;
 }
@@ -195,6 +197,57 @@ export interface YtUpdateOptionsRequest {
   youtube: Partial<YouTubeConfig>;
 }
 
+export interface TokenUsage {
+  promptCacheHitTokens: number;
+  promptCacheMissTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+}
+
+export interface UsageStatsBucket {
+  requests: number;
+  promptCacheHitTokens: number;
+  promptCacheMissTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  costCny: number;
+  costUsd: number;
+}
+
+export interface DeepSeekBalanceInfo {
+  isAvailable: boolean;
+  currency: 'CNY' | 'USD';
+  totalBalance: string;
+  grantedBalance: string;
+  toppedUpBalance: string;
+  fetchedAt: number;
+}
+
+export interface SessionUsageInfo {
+  requests: number;
+  promptTokens: number;
+  promptCacheHitTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  costCny: number;
+  costUsd: number;
+  isDeepSeek: boolean;
+}
+
+export interface GetUsageSummaryRequest {
+  type: 'GET_USAGE_SUMMARY';
+}
+
+export interface RefreshDeepSeekBalanceRequest {
+  type: 'REFRESH_DEEPSEEK_BALANCE';
+  ai?: OpenAICompatConfig;
+  force?: boolean;
+}
+
+export interface ResetUsageStatsRequest {
+  type: 'RESET_USAGE_STATS';
+}
+
 export type RuntimeMessage =
   | TranslateBatchRequest
   | SummarizeContextRequest
@@ -212,6 +265,9 @@ export type RuntimeMessage =
   | SyncPushRequest
   | ClearCacheRequest
   | GetCacheStatsRequest
+  | GetUsageSummaryRequest
+  | RefreshDeepSeekBalanceRequest
+  | ResetUsageStatsRequest
   | TogglePageTranslateRequest
   | SetWebOptionsRequest
   | GetPageStatusRequest
@@ -223,6 +279,10 @@ export interface TranslateBatchResponse {
   translations: string[];
   providerUsed: ProviderId;
   cacheHits: number;
+  usage?: TokenUsage;
+  costCny?: number;
+  costUsd?: number;
+  isDeepSeek?: boolean;
   error?: string;
 }
 
@@ -230,6 +290,10 @@ export interface SummarizeContextResponse {
   ok: boolean;
   summary: string;
   cached?: boolean;
+  usage?: TokenUsage;
+  costCny?: number;
+  costUsd?: number;
+  isDeepSeek?: boolean;
   error?: string;
 }
 
@@ -254,6 +318,16 @@ export interface CacheStatsResponse {
   contexts: number;
 }
 
+export interface UsageSummaryResponse {
+  ok: boolean;
+  todayDate: string;
+  today: UsageStatsBucket;
+  total: UsageStatsBucket;
+  balance: DeepSeekBalanceInfo | null;
+  balanceError: string | null;
+  isPeakNow: boolean;
+}
+
 export interface PageStatusResponse {
   kind: 'web' | 'youtube';
   active: boolean;
@@ -265,6 +339,7 @@ export interface PageStatusResponse {
   totalCues?: number;
   provider?: ProviderId;
   lastError?: string | null;
+  sessionUsage?: SessionUsageInfo;
 }
 
 export type DeepPartial<T> = {
