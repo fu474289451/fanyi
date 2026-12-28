@@ -41,6 +41,8 @@
 2. 打开右上角「开发者模式」
 3. 点击「加载已解压的扩展程序」，选中解压后的文件夹（里面直接包含 `manifest.json`）
 
+> **Windows 免装 Git 一键更新**：下载并运行 [`scripts/update-qingyi.bat`](scripts/update-qingyi.bat)（双击即可用系统自带 PowerShell 自动拉取最新 `prebuilt` 包并覆盖解压到同级 `qingyi-ext\` 目录），之后在 `chrome://extensions/` 点刷新即可。
+
 ### 方式 B：从源码构建
 
 ```bash
