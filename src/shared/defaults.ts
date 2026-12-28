@@ -71,6 +71,10 @@ export const DEFAULT_CONFIG: SyncableConfig = {
 };
 
 export const DEFAULT_LOCAL_SYNC_STATE: LocalSyncState = {
+  chromeSyncEnabled: true,
+  chromeSyncLastAt: null,
+  chromeSyncBytes: 0,
+  chromeSyncError: null,
   googleClientId: '',
   connected: false,
   userEmail: '',

@@ -1,7 +1,22 @@
 import { generateContextSummary, translateSegments } from '../providers';
 import { testAIConnection } from '../providers/openai-compat';
 import { clearAllCache, getCacheStats } from '../shared/cache';
-import { getConfig, getExtensionState, getSyncState, saveConfig, saveSyncState } from '../shared/storage';
+import {
+  CHROME_SYNC_KEYS,
+  pullFromChromeSync,
+  pushToChromeSync,
+  readConfigFromChromeSync,
+  syncWithChromeAccount,
+  writeConfigToChromeSync,
+} from '../shared/chrome-sync';
+import {
+  getConfig,
+  getExtensionState,
+  getSyncState,
+  replaceConfig,
+  saveConfig,
+  saveSyncState,
+} from '../shared/storage';
 import type { RuntimeMessage } from '../shared/types';
 import {
   connectGoogleDrive,
@@ -13,8 +28,31 @@ import {
 
 const AUTO_SYNC_ALARM = 'qingyi-auto-sync';
 let pushTimer: ReturnType<typeof setTimeout> | null = null;
+let chromePushTimer: ReturnType<typeof setTimeout> | null = null;
+let initialChromeSyncStarted = false;
+
+function scheduleChromeSyncPush(): void {
+  if (chromePushTimer) {
+    clearTimeout(chromePushTimer);
+  }
+  chromePushTimer = setTimeout(() => {
+    chromePushTimer = null;
+    void (async () => {
+      const syncState = await getSyncState();
+      if (!syncState.chromeSyncEnabled) return;
+      try {
+        const config = await getConfig();
+        await writeConfigToChromeSync(config);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        await saveSyncState({ chromeSyncError: msg });
+      }
+    })();
+  }, 600);
+}
 
 function scheduleAutoPush(): void {
+  scheduleChromeSyncPush();
   if (pushTimer) {
     clearTimeout(pushTimer);
   }
@@ -40,8 +78,24 @@ async function ensureAlarm(): Promise<void> {
   }
 }
 
+async function runInitialChromeSync(): Promise<void> {
+  if (initialChromeSyncStarted) return;
+  initialChromeSyncStarted = true;
+  try {
+    const syncState = await getSyncState();
+    if (syncState.chromeSyncEnabled) {
+      await syncWithChromeAccount();
+    }
+  } catch {
+    // ignore silent startup errors
+  }
+}
+
 async function runSilentSync(): Promise<void> {
   const syncState = await getSyncState();
+  if (syncState.chromeSyncEnabled) {
+    await syncWithChromeAccount();
+  }
   if (syncState.connected && syncState.autoSync) {
     await syncWithDrive({ interactive: false });
   }
@@ -49,6 +103,12 @@ async function runSilentSync(): Promise<void> {
 
 chrome.runtime.onInstalled.addListener(() => {
   void ensureAlarm();
+  void (async () => {
+    const syncState = await getSyncState();
+    if (syncState.chromeSyncEnabled) {
+      await syncWithChromeAccount();
+    }
+  })();
 });
 
 chrome.runtime.onStartup.addListener(() => {
@@ -60,6 +120,34 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === AUTO_SYNC_ALARM) {
     void runSilentSync();
   }
+});
+
+// Listen for remote changes arriving via Chrome Account Sync without echoing writes back
+chrome.storage.onChanged.addListener((changes, areaName) => {
+  if (areaName !== 'sync') return;
+  const touched = CHROME_SYNC_KEYS.some((key) => key in changes);
+  if (!touched) return;
+
+  void (async () => {
+    const syncState = await getSyncState();
+    if (!syncState.chromeSyncEnabled) return;
+    try {
+      const [localConfig, remote] = await Promise.all([
+        getConfig(),
+        readConfigFromChromeSync(),
+      ]);
+      if (remote.config && remote.config.updatedAt > localConfig.updatedAt) {
+        await replaceConfig(remote.config);
+        await saveSyncState({
+          chromeSyncLastAt: Date.now(),
+          chromeSyncBytes: remote.bytes,
+          chromeSyncError: null,
+        });
+      }
+    } catch {
+      // ignore transient sync read errors
+    }
+  })();
 });
 
 chrome.commands.onCommand.addListener((command) => {
@@ -90,6 +178,18 @@ async function handleMessage(message: RuntimeMessage): Promise<unknown> {
     case 'UPDATE_SYNC_PREFS': {
       await saveSyncState(message.partial);
       return getExtensionState();
+    }
+
+    case 'CHROME_SYNC_NOW': {
+      return syncWithChromeAccount();
+    }
+
+    case 'CHROME_SYNC_PULL': {
+      return pullFromChromeSync();
+    }
+
+    case 'CHROME_SYNC_PUSH': {
+      return pushToChromeSync();
     }
 
     case 'TRANSLATE_BATCH': {
@@ -172,3 +272,6 @@ chrome.runtime.onMessage.addListener((message: RuntimeMessage, _sender, sendResp
     );
   return true; // keep channel open for async response
 });
+
+// Trigger initial Chrome account sync once per service-worker wake
+void runInitialChromeSync();

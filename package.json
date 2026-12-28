@@ -1,6 +1,6 @@
 {
   "name": "qingyi-translator",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "description": "轻译 QingYi — 精简双语网页阅读与 YouTube 双语字幕翻译扩展，支持 Google 网盘配置同步",

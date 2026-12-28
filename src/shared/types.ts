@@ -51,6 +51,10 @@ export interface SyncableConfig {
 }
 
 export interface LocalSyncState {
+  chromeSyncEnabled: boolean;
+  chromeSyncLastAt: number | null;
+  chromeSyncBytes: number;
+  chromeSyncError: string | null;
   googleClientId: string;
   connected: boolean;
   userEmail: string;
@@ -118,7 +122,24 @@ export interface UpdateConfigRequest {
 
 export interface UpdateSyncPrefsRequest {
   type: 'UPDATE_SYNC_PREFS';
-  partial: Partial<Pick<LocalSyncState, 'googleClientId' | 'autoSync' | 'encryptSync' | 'syncPassphrase'>>;
+  partial: Partial<
+    Pick<
+      LocalSyncState,
+      'chromeSyncEnabled' | 'googleClientId' | 'autoSync' | 'encryptSync' | 'syncPassphrase'
+    >
+  >;
+}
+
+export interface ChromeSyncNowRequest {
+  type: 'CHROME_SYNC_NOW';
+}
+
+export interface ChromeSyncPullRequest {
+  type: 'CHROME_SYNC_PULL';
+}
+
+export interface ChromeSyncPushRequest {
+  type: 'CHROME_SYNC_PUSH';
 }
 
 export interface SyncConnectRequest {
@@ -181,6 +202,9 @@ export type RuntimeMessage =
   | GetStateRequest
   | UpdateConfigRequest
   | UpdateSyncPrefsRequest
+  | ChromeSyncNowRequest
+  | ChromeSyncPullRequest
+  | ChromeSyncPushRequest
   | SyncConnectRequest
   | SyncDisconnectRequest
   | SyncNowRequest

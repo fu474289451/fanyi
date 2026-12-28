@@ -163,17 +163,35 @@ export default function App() {
   };
 
   const handleSyncClick = async () => {
-    if (!extState?.sync.connected) {
+    const chromeEnabled = extState?.sync.chromeSyncEnabled ?? true;
+    const driveConnected = extState?.sync.connected ?? false;
+    if (!chromeEnabled && !driveConnected) {
       openOptions('#sync');
       return;
     }
     setSyncBusy(true);
     setSyncTip(null);
     try {
-      const res = await sendBg<SyncActionResponse>({ type: 'SYNC_NOW' });
-      if (res.state) setExtState(res.state);
-      if (res.ok) {
-        setSyncTip(res.action === 'pull' ? '已拉取云端' : res.action === 'push' ? '已推送云端' : '已是最新');
+      let lastRes: SyncActionResponse | null = null;
+      if (chromeEnabled) {
+        lastRes = await sendBg<SyncActionResponse>({ type: 'CHROME_SYNC_NOW' });
+        if (lastRes.state) setExtState(lastRes.state);
+      }
+      if (driveConnected) {
+        const driveRes = await sendBg<SyncActionResponse>({ type: 'SYNC_NOW' });
+        if (driveRes.state) setExtState(driveRes.state);
+        if (!driveRes.ok || !lastRes) {
+          lastRes = driveRes;
+        }
+      }
+      if (lastRes?.ok) {
+        setSyncTip(
+          lastRes.action === 'pull'
+            ? '已拉取云端'
+            : lastRes.action === 'push'
+              ? '已推送云端'
+              : '已是最新',
+        );
         setTimeout(() => setSyncTip(null), 2200);
       } else {
         setSyncTip('同步异常');
@@ -187,10 +205,13 @@ export default function App() {
   const sync = extState?.sync;
   const currentProvider: ProviderId = isYT ? config.youtubeProvider : config.webProvider;
   const hasApiKey = Boolean(config.ai.apiKey.trim()) || /^https?:\/\/(localhost|127\.0\.0\.1)/i.test(config.ai.baseUrl);
+  const chromeEnabled = sync?.chromeSyncEnabled ?? true;
+  const driveConnected = sync?.connected ?? false;
+  const syncError = Boolean(sync?.chromeSyncError || sync?.lastError);
 
-  const syncClass = sync?.lastError
+  const syncClass = syncError
     ? 'text-btn error'
-    : sync?.connected
+    : chromeEnabled || driveConnected
       ? 'text-btn connected'
       : 'text-btn';
 
@@ -198,11 +219,19 @@ export default function App() {
     ? '同步中…'
     : syncTip
       ? syncTip
-      : sync?.lastError
+      : syncError
         ? '需重新同步'
-        : sync?.connected
+        : driveConnected
           ? '已连网盘'
-          : '连接网盘';
+          : chromeEnabled
+            ? '账号已同步'
+            : '未开启同步';
+
+  const syncTitle = driveConnected && sync?.userEmail
+    ? `Google 网盘：${sync.userEmail}${chromeEnabled ? '（同时启用 Chrome 账号同步）' : ''}`
+    : chromeEnabled
+      ? '默认随 Chrome 登录的 Google 账号自动同步（点击立即同步）'
+      : '前往开启配置同步';
 
   return (
     <div className="popup-shell">
@@ -213,7 +242,7 @@ export default function App() {
             type="button"
             className={syncClass}
             onClick={() => void handleSyncClick()}
-            title={sync?.userEmail ? `Google 网盘：${sync.userEmail}` : '前往配置 Google 网盘同步'}
+            title={syncTitle}
           >
             {syncLabel}
           </button>

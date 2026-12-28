@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "轻译 QingYi",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "精简双语网页阅读与 YouTube 双语字幕翻译，支持重点高亮与 Google 网盘配置同步",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA8ESGjuGCo1bIo7W4zqSq7txR1VzUOW7oH4lFL5iPeqJ/yRmW4oUngAtnpKpywemXj8qf1bAGg1pzhwf1fi8amNxaYaHz5BQjcQjypwfIsYm09lR6k9JvdzsjvKcqxWIvXBCQpnmP8WNCnYuhKWFxMWRGMgScES1XWh7CHK8piZI8ife2WQf+rwROQWlRGVGLmCwo/lMDdF0IpfVun5yIVAfFTm01oLWPCaX/iquawbYI9S5XWyQlG2zRNuwMODpWKy6uP1fEGHzYqxJ6djkXFxpnIxZIp6xN4UXOiwDrFOtxaorTMgGmG5X7DNeeR98/qBsnAq1sevHnmpjtUEtMBwIDAQAB",
   "permissions": [

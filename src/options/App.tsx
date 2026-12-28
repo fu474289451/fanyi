@@ -121,7 +121,12 @@ export default function App() {
   };
 
   const updateSyncPrefs = async (
-    partial: Partial<Pick<LocalSyncState, 'googleClientId' | 'autoSync' | 'encryptSync' | 'syncPassphrase'>>,
+    partial: Partial<
+      Pick<
+        LocalSyncState,
+        'chromeSyncEnabled' | 'googleClientId' | 'autoSync' | 'encryptSync' | 'syncPassphrase'
+      >
+    >,
   ) => {
     const next = await sendBg<ExtensionState>({ type: 'UPDATE_SYNC_PREFS', partial });
     setExtState(next);
@@ -169,7 +174,15 @@ export default function App() {
   };
 
   const runSyncAction = async (
-    type: 'SYNC_CONNECT' | 'SYNC_DISCONNECT' | 'SYNC_NOW' | 'SYNC_PULL' | 'SYNC_PUSH',
+    type:
+      | 'CHROME_SYNC_NOW'
+      | 'CHROME_SYNC_PULL'
+      | 'CHROME_SYNC_PUSH'
+      | 'SYNC_CONNECT'
+      | 'SYNC_DISCONNECT'
+      | 'SYNC_NOW'
+      | 'SYNC_PULL'
+      | 'SYNC_PUSH',
     successText: (action?: SyncActionResponse['action']) => string,
   ) => {
     setSyncBusy(true);
@@ -747,171 +760,79 @@ export default function App() {
         </div>
       </section>
 
-      {/* Section 4: Google Drive Sync */}
+      {/* Section 4: Cross-Device Sync */}
       <section className="section-card" id="sync">
         <div className="section-head">
-          <h2>4. Google 网盘配置同步</h2>
-          <p>仅申请最小权限（drive.file），只在你的 Google 网盘里读写一个 qingyi-config.json 文件，无法访问其他任何网盘文件。</p>
+          <h2>4. 跨电脑配置同步</h2>
+          <p>默认通过 Chrome 登录的 Google 账号自动同步全部设置（零配置）；也支持本地 JSON 备份或高级 Google 网盘文件同步。</p>
         </div>
 
-        {sync?.connected && (
-          <div className="sync-meta-bar">
-            <span>
-              <strong>已连接：</strong>{sync.userEmail || 'Google 账号'}
-            </span>
-            <span>上次同步：{formatTime(sync.lastSyncedAt)}</span>
-          </div>
-        )}
-
-        <div className="field">
-          <span className="field-label">固定回调地址（Redirect URI）</span>
-          <div className="input-with-btn">
-            <input type="text" className="mono" readOnly value={redirectUri} />
-            <button type="button" className="btn" onClick={() => void handleCopyRedirect()}>
-              {copiedRedirect ? '已复制' : '复制'}
-            </button>
-          </div>
-          <span className="field-hint">
-            本扩展已锁定固定公钥，无论在哪台电脑加载 dist/，插件 ID 与此回调地址都完全相同。
+        <div className="sync-meta-bar">
+          <span>
+            <strong>Chrome 账号自动同步：</strong>
+            {(sync?.chromeSyncEnabled ?? true) ? '已开启 · 零配置' : '已关闭'}
+          </span>
+          <span>
+            上次同步：{formatTime(sync?.chromeSyncLastAt ?? null)} · 占用 {((sync?.chromeSyncBytes ?? 0) / 1024).toFixed(1)} KB / 100 KB
           </span>
         </div>
 
-        <details className="guide">
-          <summary>首次配置？3 分钟免费创建个人 Google OAuth Client ID（只需做一次）</summary>
-          <ol>
-            <li>打开 Google Cloud Console，新建一个免费项目（无需绑定信用卡）。</li>
-            <li>进入「API 和服务 → 库」，搜索并启用 <strong>Google Drive API</strong>。</li>
-            <li>进入「Google Auth Platform / OAuth 同意屏幕」，选择 External，填写应用名并在「测试用户」中添加你自己的 Gmail。</li>
-            <li>进入「凭据 → 创建凭据 → OAuth 客户端 ID」，应用类型选择 <strong>Web 应用（Web application）</strong>，在「已获授权的重定向 URI」中粘贴上方的回调地址。</li>
-            <li>复制生成的 Client ID 粘贴到下方输入框，点击「连接 Google 网盘」即可。</li>
-          </ol>
-        </details>
-
-        <div className="field">
-          <label className="field-label" htmlFor="google-client-id">Google OAuth Client ID</label>
-          <input
-            id="google-client-id"
-            type="text"
-            className="mono"
-            placeholder="xxxxx.apps.googleusercontent.com"
-            value={sync?.googleClientId || ''}
-            onChange={(e) => void updateSyncPrefs({ googleClientId: e.target.value })}
-          />
+        <div className="switch-row">
+          <div className="switch-meta">
+            <span className="switch-title">开启 Chrome 账号自动同步（推荐）</span>
+            <span className="switch-desc">
+              两台电脑登录同一个 Google 账号并开启 Chrome 同步后，API Key、翻译风格、首行缩进与字幕设置自动同步（无需注册或填 Client ID）。
+            </span>
+          </div>
+          <label className="switch">
+            <input
+              type="checkbox"
+              checked={sync?.chromeSyncEnabled ?? true}
+              onChange={(e) => void updateSyncPrefs({ chromeSyncEnabled: e.target.checked })}
+            />
+            <span className="slider" />
+          </label>
         </div>
 
         <div className="btn-row">
-          {!sync?.connected ? (
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={syncBusy}
-              onClick={() =>
-                void runSyncAction('SYNC_CONNECT', (action) =>
-                  action === 'pull'
-                    ? '已连接并从 Google 网盘拉取了最新配置！'
-                    : action === 'push'
-                      ? '已连接并将当前配置上传到 Google 网盘！'
-                      : '已连接到 Google 网盘！',
-                )
-              }
-            >
-              {syncBusy ? '正在连接…' : '连接 Google 网盘'}
-            </button>
-          ) : (
-            <>
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={syncBusy}
-                onClick={() =>
-                  void runSyncAction('SYNC_NOW', (action) =>
-                    action === 'pull'
-                      ? '已从 Google 网盘拉取较新配置'
-                      : action === 'push'
-                        ? '已将本地较新配置推送至 Google 网盘'
-                        : '本地与 Google 网盘已完全一致',
-                  )
-                }
-              >
-                {syncBusy ? '同步中…' : '立即同步'}
-              </button>
-              <button
-                type="button"
-                className="btn"
-                disabled={syncBusy}
-                onClick={() => void runSyncAction('SYNC_PULL', () => '已用云端配置覆盖本地设置')}
-              >
-                从云端覆盖本地
-              </button>
-              <button
-                type="button"
-                className="btn"
-                disabled={syncBusy}
-                onClick={() => void runSyncAction('SYNC_PUSH', () => '已用本地配置覆盖云端文件')}
-              >
-                推送到云端
-              </button>
-              <button
-                type="button"
-                className="btn btn-danger"
-                disabled={syncBusy}
-                onClick={() => void runSyncAction('SYNC_DISCONNECT', () => '已断开 Google 网盘连接')}
-              >
-                断开连接
-              </button>
-            </>
-          )}
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={syncBusy}
+            onClick={() =>
+              void runSyncAction('CHROME_SYNC_NOW', (action) =>
+                action === 'pull'
+                  ? '已从 Chrome 账号云端拉取较新配置'
+                  : action === 'push'
+                    ? '已将当前配置推送至 Chrome 账号云端'
+                    : '本地与 Chrome 账号云端已一致',
+              )
+            }
+          >
+            {syncBusy ? '同步中…' : '立即同步'}
+          </button>
+          <button
+            type="button"
+            className="btn"
+            disabled={syncBusy}
+            onClick={() => void runSyncAction('CHROME_SYNC_PULL', () => '已从 Chrome 账号云端覆盖本地设置')}
+          >
+            从云端拉取
+          </button>
+          <button
+            type="button"
+            className="btn"
+            disabled={syncBusy}
+            onClick={() => void runSyncAction('CHROME_SYNC_PUSH', () => '已将当前设置推送到 Chrome 账号云端')}
+          >
+            推送到云端
+          </button>
         </div>
 
         {syncNotice && <div className={`status-banner ${syncNotice.kind}`}>{syncNotice.text}</div>}
-        {!syncNotice && sync?.lastError && (
-          <div className="status-banner err">最近同步提示：{sync.lastError}</div>
+        {!syncNotice && sync?.chromeSyncError && (
+          <div className="status-banner err">Chrome 同步提示：{sync.chromeSyncError}</div>
         )}
-
-        <div className="sub-panel">
-          <div className="switch-row">
-            <div className="switch-meta">
-              <span className="switch-title">自动云同步</span>
-              <span className="switch-desc">修改设置后自动防抖上传；浏览器启动及每 30 分钟静默检查云端更新。</span>
-            </div>
-            <label className="switch">
-              <input
-                type="checkbox"
-                checked={sync?.autoSync ?? true}
-                onChange={(e) => void updateSyncPrefs({ autoSync: e.target.checked })}
-              />
-              <span className="slider" />
-            </label>
-          </div>
-
-          <div className="switch-row">
-            <div className="switch-meta">
-              <span className="switch-title">使用同步密码加密上传（可选 AES-256-GCM）</span>
-              <span className="switch-desc">适合在配置中包含 API Key 且希望网盘文件本身为密文的场景。</span>
-            </div>
-            <label className="switch">
-              <input
-                type="checkbox"
-                checked={sync?.encryptSync ?? false}
-                onChange={(e) => void updateSyncPrefs({ encryptSync: e.target.checked })}
-              />
-              <span className="slider" />
-            </label>
-          </div>
-
-          {sync?.encryptSync && (
-            <div className="field">
-              <label className="field-label" htmlFor="sync-pass">加密密码（仅保存在本地，不同步至云端）</label>
-              <input
-                id="sync-pass"
-                type="password"
-                placeholder="输入用于加解密云端配置的密码"
-                value={sync?.syncPassphrase || ''}
-                onChange={(e) => void updateSyncPrefs({ syncPassphrase: e.target.value })}
-              />
-            </div>
-          )}
-        </div>
 
         <div className="btn-row">
           <button type="button" className="btn" onClick={handleExportJson}>
@@ -928,6 +849,170 @@ export default function App() {
             onChange={(e) => void handleImportJson(e)}
           />
         </div>
+
+        <details className="guide" open={Boolean(sync?.connected)}>
+          <summary>高级选项：Google 网盘文件同步（可选，需自建 OAuth Client ID）</summary>
+          <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <p className="field-hint">
+              仅申请最小权限（drive.file），只在你的 Google 网盘里读写一个 qingyi-config.json 文件，无法访问其他任何网盘文件。
+            </p>
+
+            {sync?.connected && (
+              <div className="sync-meta-bar">
+                <span>
+                  <strong>已连接网盘：</strong>{sync.userEmail || 'Google 账号'}
+                </span>
+                <span>上次同步：{formatTime(sync.lastSyncedAt)}</span>
+              </div>
+            )}
+
+            <div className="field">
+              <span className="field-label">固定回调地址（Redirect URI）</span>
+              <div className="input-with-btn">
+                <input type="text" className="mono" readOnly value={redirectUri} />
+                <button type="button" className="btn" onClick={() => void handleCopyRedirect()}>
+                  {copiedRedirect ? '已复制' : '复制'}
+                </button>
+              </div>
+              <span className="field-hint">
+                本扩展已锁定固定公钥，无论在哪台电脑加载 dist/，插件 ID 与此回调地址都完全相同。
+              </span>
+            </div>
+
+            <ol style={{ marginTop: 0 }}>
+              <li>打开 Google Cloud Console，新建一个免费项目（无需绑定信用卡）。</li>
+              <li>进入「API 和服务 → 库」，搜索并启用 <strong>Google Drive API</strong>。</li>
+              <li>进入「Google Auth Platform / OAuth 同意屏幕」，选择 External，填写应用名并在「测试用户」中添加你自己的 Gmail。</li>
+              <li>进入「凭据 → 创建凭据 → OAuth 客户端 ID」，应用类型选择 <strong>Web 应用（Web application）</strong>，在「已获授权的重定向 URI」中粘贴上方的回调地址。</li>
+              <li>复制生成的 Client ID 粘贴到下方输入框，点击「连接 Google 网盘」即可。</li>
+            </ol>
+
+            <div className="field">
+              <label className="field-label" htmlFor="google-client-id">Google OAuth Client ID</label>
+              <input
+                id="google-client-id"
+                type="text"
+                className="mono"
+                placeholder="xxxxx.apps.googleusercontent.com"
+                value={sync?.googleClientId || ''}
+                onChange={(e) => void updateSyncPrefs({ googleClientId: e.target.value })}
+              />
+            </div>
+
+            <div className="btn-row">
+              {!sync?.connected ? (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={syncBusy}
+                  onClick={() =>
+                    void runSyncAction('SYNC_CONNECT', (action) =>
+                      action === 'pull'
+                        ? '已连接并从 Google 网盘拉取了最新配置！'
+                        : action === 'push'
+                          ? '已连接并将当前配置上传到 Google 网盘！'
+                          : '已连接到 Google 网盘！',
+                    )
+                  }
+                >
+                  {syncBusy ? '正在连接…' : '连接 Google 网盘'}
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={syncBusy}
+                    onClick={() =>
+                      void runSyncAction('SYNC_NOW', (action) =>
+                        action === 'pull'
+                          ? '已从 Google 网盘拉取较新配置'
+                          : action === 'push'
+                            ? '已将本地较新配置推送至 Google 网盘'
+                            : '本地与 Google 网盘已完全一致',
+                      )
+                    }
+                  >
+                    {syncBusy ? '同步中…' : '立即同步网盘'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={syncBusy}
+                    onClick={() => void runSyncAction('SYNC_PULL', () => '已用网盘配置覆盖本地设置')}
+                  >
+                    从网盘覆盖本地
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={syncBusy}
+                    onClick={() => void runSyncAction('SYNC_PUSH', () => '已用本地配置覆盖网盘文件')}
+                  >
+                    推送到网盘
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-danger"
+                    disabled={syncBusy}
+                    onClick={() => void runSyncAction('SYNC_DISCONNECT', () => '已断开 Google 网盘连接')}
+                  >
+                    断开连接
+                  </button>
+                </>
+              )}
+            </div>
+
+            {!syncNotice && sync?.lastError && (
+              <div className="status-banner err">网盘同步提示：{sync.lastError}</div>
+            )}
+
+            <div className="sub-panel">
+              <div className="switch-row">
+                <div className="switch-meta">
+                  <span className="switch-title">自动网盘同步</span>
+                  <span className="switch-desc">修改设置后自动防抖上传；浏览器启动及每 30 分钟静默检查网盘更新。</span>
+                </div>
+                <label className="switch">
+                  <input
+                    type="checkbox"
+                    checked={sync?.autoSync ?? true}
+                    onChange={(e) => void updateSyncPrefs({ autoSync: e.target.checked })}
+                  />
+                  <span className="slider" />
+                </label>
+              </div>
+
+              <div className="switch-row">
+                <div className="switch-meta">
+                  <span className="switch-title">使用同步密码加密上传（可选 AES-256-GCM）</span>
+                  <span className="switch-desc">适合在配置中包含 API Key 且希望网盘文件本身为密文的场景。</span>
+                </div>
+                <label className="switch">
+                  <input
+                    type="checkbox"
+                    checked={sync?.encryptSync ?? false}
+                    onChange={(e) => void updateSyncPrefs({ encryptSync: e.target.checked })}
+                  />
+                  <span className="slider" />
+                </label>
+              </div>
+
+              {sync?.encryptSync && (
+                <div className="field">
+                  <label className="field-label" htmlFor="sync-pass">加密密码（仅保存在本地，不同步至云端）</label>
+                  <input
+                    id="sync-pass"
+                    type="password"
+                    placeholder="输入用于加解密云端配置的密码"
+                    value={sync?.syncPassphrase || ''}
+                    onChange={(e) => void updateSyncPrefs({ syncPassphrase: e.target.value })}
+                  />
+                </div>
+              )}
+            </div>
+          </div>
+        </details>
       </section>
 
       {/* Section 5: Local Cache */}
